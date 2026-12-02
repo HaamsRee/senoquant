@@ -54,7 +54,7 @@ bash "$HOME/Applications/SenoQuant.app/Contents/Resources/post_install.sh"
 
 ## Upgrades and validation
 
-Each runtime lives under `runtime/envs/` in the installer-managed data directory. The `runtime/active` file identifies the active environment. Setup validates Python imports, JVM startup, and an ONNX CPU inference before switching this file to a new environment. If a replacement fails during launch, the launcher can use the previous verified uv environment. Upgrades carry forward the previous installer's model files into `runtime/models/`. Setup waits to retire old files until their Python processes have closed.
+Each runtime lives under `runtime/envs/` in the installer-managed data directory. The `runtime/active` file identifies the active environment. Both installers download the pinned Bio-Formats 8.5.0 JAR and verify its SHA-256 digest during setup. Setup validates Python imports, reads a calibrated image through BioFormats on the managed JVM, and runs an ONNX CPU inference before switching the active environment. If a replacement fails during launch, the launcher can use the previous verified uv environment. Upgrades carry forward the previous installer's model files into `runtime/models/`. Setup waits to retire old files until their Python processes have closed.
 
 The installer workflows build on pull requests that touch installer inputs, on manual dispatch, and on release publication. Windows CI runs the `.exe` on x64 and ARM64 and checks uninstall. macOS CI expands the `.pkg` and provisions its packaged runtime on Apple Silicon. The release workflows attach the packages after these checks pass.
 
@@ -66,7 +66,7 @@ From the repository root, run the fixture against the installed runtime. On Wind
 $generation = (Get-Content -LiteralPath "$app\runtime\active" -Raw).Trim()
 $env:SENOQUANT_MODEL_DIR = "$app\runtime\models"
 & "$app\runtime\envs\$generation\Scripts\python.exe" -m scripts.development.scientific_baseline `
-    .codex-cache\installer-science.json --managed-java `
+    .codex-cache\installer-science.json --managed-java --expect-bioformats `
     --compare tests\installer\scientific_baseline_windows_x64.json
 ```
 

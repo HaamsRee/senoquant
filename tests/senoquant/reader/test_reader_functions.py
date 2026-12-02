@@ -401,6 +401,7 @@ def test_open_metadata_bioimage_prefers_bioformats_reader(monkeypatch) -> None:
         types.SimpleNamespace(BioImage=_BioImage, plugins=_Plugins()),
     )
 
+    monkeypatch.setattr(core, "ensure_bioformats", lambda: None)
     data_image = types.SimpleNamespace(reader=_FastReader)
     metadata_image = core._open_metadata_bioimage("sample.czi", fallback_image=data_image)
     assert metadata_image.reader is _BioFormatsReader
@@ -450,6 +451,7 @@ def test_open_metadata_bioimage_falls_back_when_bioformats_fails(monkeypatch) ->
         types.SimpleNamespace(BioImage=_BioImage, plugins=_Plugins()),
     )
 
+    monkeypatch.setattr(core, "ensure_bioformats", lambda: None)
     data_image = types.SimpleNamespace(reader=_FastReader)
     metadata_image = core._open_metadata_bioimage("sample.czi", fallback_image=data_image)
     assert metadata_image is data_image

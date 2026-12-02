@@ -181,6 +181,10 @@ def main() -> None:
     parser.add_argument(
         "--managed-java", action="store_true", help="Use the JDK selected by the uv launcher.",
     )
+    parser.add_argument(
+        "--expect-bioformats", action="store_true",
+        help="Require Bio-Formats metadata and allow that reader change against a legacy capture.",
+    )
     args = parser.parse_args()
     if args.managed_java:
         from scripts.development.runtime.check_java import configure_java
@@ -211,6 +215,10 @@ def main() -> None:
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if args.managed_java and not (result["java"] or "").startswith("21."):
         raise SystemExit(f"Expected managed Java 21, got {result['java']}.")
+    if args.expect_bioformats:
+        for dimension, capture in captures.items():
+            if capture["metadata_reader"] != "bioio_bioformats.reader.Reader":
+                raise SystemExit(f"Expected Bio-Formats metadata for {dimension}, got {capture['metadata_reader']}.")
     if args.compare:
         expected = json.loads(args.compare.read_text(encoding="utf-8"))
         differences = [
@@ -223,7 +231,8 @@ def main() -> None:
             f"{dimension}.{key}"
             for dimension, capture in captures.items()
             for key, value in capture.items()
-            if value != expected["scientific_results"][dimension][key]
+            if not (args.expect_bioformats and key == "metadata_reader")
+            and value != expected["scientific_results"][dimension][key]
         )
         if differences:
             raise SystemExit("Scientific baseline differs: " + ", ".join(differences))

@@ -2,7 +2,7 @@
 
 ## Automated development setup
 
-Install [uv 0.13.5](https://docs.astral.sh/uv/getting-started/installation/). The setup scripts sync the locked Python environment, download Eclipse Temurin OpenJDK `21.0.13.1+2` for the Python architecture, and verify it through JPype. Setup checks the archive's SHA-256 digest and reuses the JDK cached inside the virtual environment on subsequent runs.
+Install [uv 0.13.5](https://docs.astral.sh/uv/getting-started/installation/). The setup scripts sync the locked Python environment, download Eclipse Temurin OpenJDK `21.0.13.1+2` and OME's Bio-Formats `8.5.0` JAR, and verify both through JPype by reading a calibrated image. Setup checks the SHA-256 digests and reuses the files cached in the virtual environment.
 
 From the repository root, run the script for your platform.
 
@@ -44,10 +44,10 @@ The `dev` group includes napari and the `test` group. CI installs the `test` gro
 
 The Windows x64 reference in `tests/development/scientific_baseline_windows_x64.json` records the Conda-based development environment at commit `3448773` with Python 3.11.18. The fixtures exercise 2D and anisotropic 3D OME-TIFF loading, real StarDist and U-FISH inference, and marker and spot CSV exports. The report records readers, calibration, actual ONNX execution providers, checkpoint hashes, label masks and geometry, and table contents. CSV fixture paths are relative to the fixture directory.
 
-Compare on the same platform and backend. The Windows reference uses CPU inference. SciJava selected Java 11.0.33, and the reader used OME-TIFF metadata after BioFormats failed to load a Java dependency. Use `--managed-java` to exercise the launcher's JDK 21 and allow the intentional Java version difference while comparing the scientific outputs. The first uncached run can download the pinned ONNX files.
+Compare on the same platform and backend. The Windows reference uses CPU inference with Java 11.0.33 and OME-TIFF metadata after BioFormats failed to load a Java dependency. Use `--managed-java` to exercise the launcher's JDK 21 and `--expect-bioformats` to require BioFormats as the metadata source. The comparison checks pixels, calibration, model hashes, masks, and exports against the reference. The first uncached run can download the pinned ONNX files.
 
 ```bash
-uv run --locked python -m scripts.development.scientific_baseline .codex-cache/science-uv.json --managed-java --compare tests/development/scientific_baseline_windows_x64.json
+uv run --locked python -m scripts.development.scientific_baseline .codex-cache/science-uv.json --managed-java --expect-bioformats --compare tests/development/scientific_baseline_windows_x64.json
 ```
 
 Default downloads from `HaamsRee/senoquant-models` use revision `6fb2fa5c7cde4d174a25be4e2f560b35685ff437`. An explicit revision or a custom `SENOQUANT_MODEL_REPO` can select other weights.
@@ -74,6 +74,8 @@ On Windows, manual installations use the x64 [Microsoft Visual C++ Redistributab
 ### Set up Java for BioFormats
 
 Install [Temurin OpenJDK 21](https://adoptium.net/installation/) for the architecture of your Python environment. In the shell you use to launch SenoQuant, set `JAVA_HOME` to the JDK directory and put its `bin` directory first on `PATH`.
+
+SenoQuant downloads and verifies the official Bio-Formats JAR on the first read that uses it in a manual installation. This downloads about 54 MB once per environment. Subsequent reads use the cached JAR.
 
 ```powershell
 # Windows PowerShell. Use your installed JDK path.

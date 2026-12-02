@@ -39,12 +39,12 @@ def verify(profile: str) -> None:
     import torch
     from qtpy import QtWidgets  # noqa: F401
 
-    from check_java import configure_java, verify_java
+    from check_java import configure_java, verify_java_and_bioformats
 
     if WINDOWS:
         verify_windows_crt()
     java_home = configure_java()
-    verify_java(java_home)
+    verify_java_and_bioformats(java_home)
     java = java_home / "bin" / ("java.exe" if WINDOWS else "java")
     (Path(sys.prefix) / "java-launcher").write_text(str(java) + "\n", encoding="utf-8")
     if "CPUExecutionProvider" not in ort.get_available_providers():

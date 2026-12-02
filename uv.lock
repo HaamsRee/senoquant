@@ -3845,6 +3845,7 @@ dependencies = [
     { name = "cellpose" },
     { name = "connected-components-3d" },
     { name = "dask", extra = ["array", "distributed"] },
+    { name = "filelock" },
     { name = "fsspec" },
     { name = "globus-cli" },
     { name = "huggingface-hub" },
@@ -3942,6 +3943,7 @@ docs = [
 ]
 test = [
     { name = "dask", extra = ["array", "distributed"] },
+    { name = "filelock" },
     { name = "igraph" },
     { name = "jsonschema" },
     { name = "leidenalg" },
@@ -3993,6 +3995,7 @@ requires-dist = [
     { name = "dask", extras = ["array"], marker = "extra == 'all'", specifier = ">=2024.4" },
     { name = "dask", extras = ["distributed"], specifier = ">=2024.4" },
     { name = "dask", extras = ["distributed"], marker = "extra == 'all'", specifier = ">=2024.4" },
+    { name = "filelock", specifier = "==3.29.0" },
     { name = "fsspec", specifier = ">=2024.4" },
     { name = "fsspec", marker = "extra == 'all'", specifier = ">=2024.4" },
     { name = "globus-cli", specifier = ">=3.1.4" },
@@ -4074,6 +4077,7 @@ docs = [
 test = [
     { name = "dask", extras = ["array"] },
     { name = "dask", extras = ["distributed"] },
+    { name = "filelock", specifier = "==3.29.0" },
     { name = "igraph" },
     { name = "jsonschema" },
     { name = "leidenalg" },

@@ -1,4 +1,4 @@
-"""Provision the pinned development JVM and verify it through JPype."""
+"""Provision and verify the managed JVM and Bio-Formats reader."""
 
 import os
 from pathlib import Path
@@ -78,17 +78,23 @@ def configure_java() -> Path:
     return java_home
 
 
-def verify_java(java_home: Path) -> None:
-    """Check which JVM actually starts through JPype."""
-    import scyjava
+def verify_java_and_bioformats(java_home: Path) -> None:
+    """Check the selected JVM and read a calibrated image through Bio-Formats."""
+    if sys.platform == "win32":
+        # Import ONNX Runtime before the SenoQuant package can load Qt.
+        import onnxruntime  # noqa: F401
 
-    scyjava.start_jvm()
+    import scyjava
+    from senoquant.reader.bioformats_runtime import ensure_bioformats, verify_bioformats
+
+    ensure_bioformats()
     system = scyjava.jimport("java.lang.System")
     version = system.getProperty("java.version")
     loaded_home = Path(str(system.getProperty("java.home"))).resolve()
     if system.getProperty("java.specification.version") != "21" or loaded_home != java_home.resolve():
         raise RuntimeError(f"Expected the managed OpenJDK 21, found Java {version} at {loaded_home}.")
     print(f"Java {version} ({system.getProperty('os.arch')}) loaded through JPype at {loaded_home}.")
+    verify_bioformats()
 
 
 def main() -> None:
@@ -96,12 +102,12 @@ def main() -> None:
     import jpype
 
     try:
-        verify_java(configure_java())
+        verify_java_and_bioformats(configure_java())
     except (
         BadZipFile, cjdk.CjdkError, OSError, RuntimeError, tarfile.TarError,
         jpype.JVMNotFoundException,
     ) as exc:
-        raise SystemExit(f"Could not provision or start the managed JDK: {exc}") from exc
+        raise SystemExit(f"Could not verify Java and Bio-Formats: {exc}") from exc
 
 
 if __name__ == "__main__":
