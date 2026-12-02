@@ -18,13 +18,18 @@ Main entry points:
 
 ## Prerequisites
 
-Conversion requires TensorFlow + tf2onnx in your environment.
+Use a separate uv environment so conversion dependencies stay out of the development environment. From the repository root:
 
-Recommended extras for conversion workflows:
+```bash
+uv venv --managed-python .venv-convert
+uv pip install --python .venv-convert --system-certs --constraint constraints.txt \
+  --editable ".[all]" tensorflow==2.22.0 tf2onnx==1.17.0
+```
 
-- `tensorflow`
-- `tf2onnx`
-- compatible `protobuf` (if conversion errors reference protobuf mismatches)
+Activate it with `source .venv-convert/bin/activate` on macOS/Linux or
+`.\.venv-convert\Scripts\Activate.ps1` on Windows before running the commands below.
+On Windows ARM64, add `--python cpython-3.11.17-windows-x86_64` to the
+`uv venv` command to match the development runtime.
 
 ## CLI usage
 
@@ -154,7 +159,7 @@ Command:
 
 - **protobuf-related conversion errors**
 
-    - Reinstall/align protobuf with your TensorFlow/tf2onnx stack.
+    - Recreate the conversion environment with the constraints and versions above.
 
 - **Runtime inference errors after conversion**
 

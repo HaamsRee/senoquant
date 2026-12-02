@@ -83,6 +83,28 @@ class TestEnsureHfModel:
         assert mock_download.call_args.kwargs["cache_dir"] is None
         assert "local_dir" not in mock_download.call_args.kwargs
 
+    @pytest.mark.parametrize(
+        ("mirror", "revision", "expected_revision"),
+        [
+            (None, None, "6fb2fa5c7cde4d174a25be4e2f560b35685ff437"),
+            ("custom/mirror", None, None),
+            (None, "custom-revision", "custom-revision"),
+        ],
+    )
+    def test_default_model_revision(self, tmp_path, monkeypatch, mirror, revision, expected_revision):
+        from senoquant.tabs.segmentation.models.hf import DEFAULT_REPO_ID, ensure_hf_model
+
+        monkeypatch.delenv("SENOQUANT_MODEL_REPO", raising=False)
+        if mirror:
+            monkeypatch.setenv("SENOQUANT_MODEL_REPO", mirror)
+        download = MagicMock(return_value=str(tmp_path / "weight.onnx"))
+        monkeypatch.setattr("senoquant.tabs.segmentation.models.hf.hf_hub_download", download)
+
+        ensure_hf_model("weight.onnx", tmp_path, repo_id=DEFAULT_REPO_ID, revision=revision)
+
+        assert download.call_args.kwargs["repo_id"] == (mirror or DEFAULT_REPO_ID)
+        assert download.call_args.kwargs["revision"] == expected_revision
+
     def test_ensure_hf_model_without_huggingface_hub(self, tmp_path, monkeypatch) -> None:
         """Test ensure_hf_model raises when huggingface_hub not available."""
         from senoquant.tabs.segmentation.models.hf import ensure_hf_model

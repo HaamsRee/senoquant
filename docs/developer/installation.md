@@ -1,64 +1,60 @@
 # Development and manual installation
 
-This guide covers manual installation using conda, pip, and uv for users who prefer a command-line setup or are developing SenoQuant.
-
-> **Note:** For most users, the **[installers](../user/installation.md)** are recommended because they simplify setup and select the supported runtime for the host platform.
-
 ## Automated development setup
 
-The repository provides setup scripts under `scripts/development/`. Each script creates or updates the `senoquant-dev` conda environment with Python 3.11, OpenJDK, JPype, scyjava, napari, the test dependencies, and an editable SenoQuant installation.
+Install [uv 0.13.5](https://docs.astral.sh/uv/getting-started/installation/). The setup scripts sync the locked Python environment, download Eclipse Temurin OpenJDK `21.0.13.1+2` for the Python architecture, and verify it through JPype. Setup checks the archive's SHA-256 digest and reuses the JDK cached inside the virtual environment on subsequent runs.
 
-Prerequisites:
-
-- A local SenoQuant repository checkout.
-- Miniforge, Miniconda, or Anaconda with `conda` available in the terminal.
-
-Run the script for your operating system from the repository root.
-
-Windows (PowerShell):
+From the repository root, run the script for your platform.
 
 ```powershell
 .\scripts\development\setup_windows.ps1
 ```
 
-macOS:
-
 ```bash
+# Apple Silicon macOS
 bash scripts/development/setup_macos.sh
-```
 
-Linux:
-
-```bash
+# Linux x86_64
 bash scripts/development/setup_linux.sh
 ```
 
-After setup:
+The default environment is `.venv` in the checkout. To use another path for setup and subsequent commands, set `UV_PROJECT_ENVIRONMENT` before running the script.
+
+Windows ARM64 requires Windows 11 24H2 or newer. The Windows script selects x64 Python and x64 Java through emulation. Set `$env:UV_PYTHON_ARCH = 'x86_64'` in PowerShell before running subsequent uv commands.
 
 ```bash
-conda activate senoquant-dev
-python -m pytest -q
-napari --with senoquant
+uv run --locked python -m pytest -q
+uv run --locked python scripts/development/runtime/launch_napari.py --with senoquant
 ```
 
-The scripts are safe to rerun: they update an existing environment instead of replacing it. To use another environment name, pass it as the first argument on macOS/Linux or use `-EnvironmentName` on Windows:
+The development launcher selects the managed JDK for BioFormats and initializes ONNX Runtime before Qt on Windows. It sets `JAVA_HOME` and `PATH` for its own process.
+
+## Development installation
+
+To install without the setup scripts, use the same prerequisites and run these commands from the repository root. On Windows ARM64, add `--python cpython-3.11.17-windows-x86_64` to the sync command or use the Windows setup script.
 
 ```bash
-bash scripts/development/setup_linux.sh my-senoquant-env
+uv sync --locked --managed-python --system-certs
+uv run --no-sync python scripts/development/runtime/check_java.py
 ```
 
-```powershell
-.\scripts\development\setup_windows.ps1 -EnvironmentName my-senoquant-env
+The `dev` group includes napari and the `test` group. CI installs the `test` group and the editable project for headless tests. The lock preserves the versions in `constraints.txt`. Update the lock and the release constraints together for intentional dependency upgrades.
+
+## Scientific baseline
+
+The Windows x64 reference in `tests/development/scientific_baseline_windows_x64.json` was captured with Python 3.11.18 from the pre-migration Conda environment at commit `3448773`. The fixtures exercise 2D and anisotropic 3D OME-TIFF loading, real StarDist and U-FISH inference, and marker and spot CSV exports. The report records readers, calibration, actual ONNX execution providers, checkpoint hashes, label masks and geometry, and table contents. CSV fixture paths are relative to the fixture directory.
+
+Compare on the same platform and backend. The Windows reference uses CPU inference. SciJava selected Java 11.0.33, and the reader used OME-TIFF metadata after BioFormats failed to load a Java dependency. Use `--managed-java` to exercise the launcher's JDK 21 and allow the intentional Java version difference while comparing the scientific outputs. The first uncached run can download the pinned ONNX files.
+
+```bash
+uv run --locked python -m scripts.development.scientific_baseline .codex-cache/science-uv.json --managed-java --compare tests/development/scientific_baseline_windows_x64.json
 ```
 
-On a Windows ARM64 PC, the Windows script creates a `win-64` conda environment. Python and native dependencies then run through Windows 11 x64 emulation, matching the supported installer configuration. Windows 11 24H2 or later is required.
+Default downloads from `HaamsRee/senoquant-models` use revision `6fb2fa5c7cde4d174a25be4e2f560b35685ff437`. An explicit revision or a custom `SENOQUANT_MODEL_REPO` can select other weights.
 
-The setup scripts require patched `ca-certificates`, `certifi`, and seed `pip`
-in the target environment before Python package downloads. Rerun setup to refresh
-an existing development environment. Keep the Conda installation used to run setup
-updated separately; these scripts do not update its base environment.
+## Install a published release
 
-The following sections describe the equivalent manual process.
+These commands install the package from PyPI in a separate environment.
 
 ## Create an environment
 
@@ -136,14 +132,3 @@ napari --with senoquant
 > The first launch of napari and the SenoQuant plugin will be slower as napari initializes and SenoQuant downloads model files (a few GBs) from Hugging Face. Subsequent launches will be faster as models are cached locally.
 
 > Make sure the terminal remains open while using napari to keep it running. The terminal also displays useful info/warning/error messages.
-
-## Development installation
-
-For development work without the setup scripts, install SenoQuant and the test dependencies from the repository in editable mode:
-
-```bash
-python -m pip install --constraint constraints.txt uv
-uv pip install --system-certs --constraint constraints.txt "napari[all]" -r requirements-test.txt -e .
-```
-
-This allows you to make changes to the code and see them reflected immediately without reinstalling.

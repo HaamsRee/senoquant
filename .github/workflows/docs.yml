@@ -31,24 +31,22 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      UV_SYSTEM_CERTS: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
-          python-version: "3.11"
+          version: "0.13.5"
+          enable-cache: true
 
       - name: Install docs dependencies
-        run: |
-          python -m pip install --upgrade \
-            --use-deprecated=legacy-certs \
-            --cert /etc/ssl/certs/ca-certificates.crt \
-            --constraint constraints.txt pip
-          pip install -r docs/requirements.txt
+        run: uv sync --locked --only-group docs --managed-python
 
       - name: Resolve docs version
         id: docs
@@ -86,7 +84,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Validate docs
-        run: mkdocs build --strict
+        run: uv run --no-sync mkdocs build --strict
 
       - name: Deploy versioned docs
         shell: bash
@@ -97,8 +95,8 @@ jobs:
             deploy_args+=("${aliases[@]}")
           fi
 
-          mike deploy --push --update-aliases "${deploy_args[@]}"
+          uv run --no-sync mike deploy --push --update-aliases "${deploy_args[@]}"
 
           if [[ -n "${{ steps.docs.outputs.default }}" ]]; then
-            mike set-default --push "${{ steps.docs.outputs.default }}"
+            uv run --no-sync mike set-default --push "${{ steps.docs.outputs.default }}"
           fi

@@ -63,8 +63,7 @@ work: they are converted to connected components before instance matching.
 Run a built-in SenoQuant segmentation model:
 
 ```bash
-conda activate senoquant-dev
-python model_benchmarking/benchmark_nuclear_segmentation.py --model cpsam
+uv run --locked python model_benchmarking/benchmark_nuclear_segmentation.py --model cpsam
 ```
 
 By default the benchmark evaluates IoU thresholds `0.5 0.6 0.7 0.8 0.9`.
@@ -72,7 +71,7 @@ By default the benchmark evaluates IoU thresholds `0.5 0.6 0.7 0.8 0.9`.
 To choose your own thresholds:
 
 ```bash
-python model_benchmarking/benchmark_nuclear_segmentation.py \
+uv run --locked python model_benchmarking/benchmark_nuclear_segmentation.py \
   --model cpsam \
   --iou-thresholds 0.5 0.75 0.9
 ```
@@ -93,7 +92,7 @@ The script also writes or updates a summary plot at:
 Run a model outside `src`:
 
 ```bash
-python model_benchmarking/benchmark_nuclear_segmentation.py \
+uv run --locked python model_benchmarking/benchmark_nuclear_segmentation.py \
   --model my_model \
   --models-root model_benchmarking/models
 ```
@@ -119,7 +118,7 @@ So this is only for nuclear models that accept the normal segmentation API.
 Optional model settings can be passed with a JSON file:
 
 ```bash
-python model_benchmarking/benchmark_nuclear_segmentation.py \
+uv run --locked python model_benchmarking/benchmark_nuclear_segmentation.py \
   --model cpsam \
   --settings-json model_benchmarking/settings.json
 ```
@@ -175,7 +174,7 @@ This makes it easy to compare models across both metric type and IoU threshold.
 If you want to override the plot path or title:
 
 ```bash
-python model_benchmarking/benchmark_nuclear_segmentation.py \
+uv run --locked python model_benchmarking/benchmark_nuclear_segmentation.py \
   --model cpsam \
   --plot model_benchmarking/results/my_plot.png \
   --plot-title dataset_DAPI

@@ -99,22 +99,33 @@ class TestWindowsUninstaller(unittest.TestCase):
             environment_dir.mkdir(parents=True)
             (app_dir / MANAGED_INSTALL_MARKER).write_text("managed", encoding="utf-8")
             managed_python = environment_dir / "python.exe"
-            source_python = Path(sys.executable)
+            # A venv's python.exe is a launcher tied to its pyvenv.cfg.
+            source_python = Path(sys._base_executable)
             shutil.copy2(source_python, managed_python)
-            for runtime_library in source_python.parent.glob("python*.dll"):
-                shutil.copy2(runtime_library, environment_dir / runtime_library.name)
+            for pattern in ("python*.dll", "vcruntime*.dll"):
+                for runtime_library in source_python.parent.glob(pattern):
+                    shutil.copy2(runtime_library, environment_dir / runtime_library.name)
 
             process_environment = os.environ.copy()
-            process_environment["PYTHONHOME"] = str(source_python.parent)
+            process_environment["PYTHONHOME"] = sys.base_prefix
             process = subprocess.Popen(
-                [str(managed_python), "-c", "import time; time.sleep(30)"],
+                [
+                    str(managed_python), "-c",
+                    "import time; print('ready', flush=True); time.sleep(30)",
+                ],
                 env=process_environment,
+                stdout=subprocess.PIPE,
+                text=True,
             )
             try:
+                assert process.stdout is not None
+                self.assertEqual(process.stdout.readline().strip(), "ready")
                 result = _run_uninstaller(app_dir, check_only=True)
             finally:
                 process.terminate()
                 process.wait(timeout=10)
+                if process.stdout is not None:
+                    process.stdout.close()
 
             self.assertEqual(result.returncode, 20, result.stderr)
             self.assertTrue(managed_python.is_file())

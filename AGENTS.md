@@ -4,38 +4,25 @@
 This file gives coding agents a repo-specific operating guide for SenoQuant.
 
 ## Required environment
-- Use the conda environment named `senoquant-dev`.
-- Python version: `3.11`.
+- Use uv 0.13.5 and the Python version in `.python-version`.
+- Run the platform script in `scripts/development/` for full development setup, including automatic OpenJDK 21 provisioning.
 
 ```bash
-conda create -n senoquant-dev python=3.11
-conda activate senoquant-dev
-pip install uv
-uv pip install "napari[all]"
-uv pip install -e .
+uv sync --locked --managed-python --system-certs
+uv run --no-sync python scripts/development/runtime/check_java.py
 ```
 
 ## Core commands
-- Run tests (preferred CI-equivalent command):
+- Run tests (uses `pytest.ini` coverage settings, 80% minimum):
 
 ```bash
-conda activate senoquant-dev
-python -m pytest -q
-```
-
-- Run full pytest (uses `pytest.ini` coverage settings, 80% minimum):
-
-```bash
-conda activate senoquant-dev
-pytest
+uv run --locked python -m pytest -q
 ```
 
 - Run docs locally:
 
 ```bash
-conda activate senoquant-dev
-pip install mkdocs mkdocs-material "mkdocstrings[python]"
-mkdocs serve
+uv run --locked --group docs mkdocs serve
 ```
 
 ## Repository map
@@ -83,6 +70,5 @@ mkdocs serve
 - Do not commit generated artifacts (`build/`, `dist/`, `coverage.xml`, `.coverage`) unless requested.
 
 ## Pre-handoff checklist
-1. `conda activate senoquant-dev`
-2. `python -m pytest -q`
-3. Update relevant docs in `docs/user/` or `docs/developer/` when behavior changes.
+1. `uv run --locked python -m pytest -q`
+2. Update relevant docs in `docs/user/` or `docs/developer/` when behavior changes.

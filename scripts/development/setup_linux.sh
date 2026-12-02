@@ -2,7 +2,6 @@
 
 set -euo pipefail
 
-ENVIRONMENT_NAME="${1:-senoquant-dev}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPOSITORY_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd)"
 
@@ -10,38 +9,21 @@ if [[ "$(uname -s)" != "Linux" ]]; then
     echo "This script is intended for Linux." >&2
     exit 1
 fi
-
-if ! command -v conda >/dev/null 2>&1; then
-    echo "conda was not found. Install Miniforge, Miniconda, or Anaconda first." >&2
+if [[ "$(uname -m)" != "x86_64" ]]; then
+    echo "The locked Linux development environment requires x86_64." >&2
     exit 1
 fi
 
-if conda run --name "${ENVIRONMENT_NAME}" python --version >/dev/null 2>&1; then
-    echo "[SenoQuant] Updating existing conda environment: ${ENVIRONMENT_NAME}"
-    conda install --yes --name "${ENVIRONMENT_NAME}" --channel conda-forge \
-        python=3.11 "pip>=26.2.2" "conda-forge::ca-certificates>=2026.10.19" "conda-forge::certifi>=2026.10.19" openjdk=21 jpype1 scyjava
-else
-    echo "[SenoQuant] Creating conda environment: ${ENVIRONMENT_NAME}"
-    conda create --yes --name "${ENVIRONMENT_NAME}" --channel conda-forge \
-        python=3.11 "pip>=26.2.2" "conda-forge::ca-certificates>=2026.10.19" "conda-forge::certifi>=2026.10.19" openjdk=21 jpype1 scyjava
+if ! command -v uv >/dev/null 2>&1; then
+    echo "uv was not found. Install the version specified in pyproject.toml first." >&2
+    exit 1
 fi
 
-echo "[SenoQuant] Upgrading pip"
-conda run --name "${ENVIRONMENT_NAME}" python -m pip install --upgrade pip
+if [[ $# -gt 0 ]]; then
+    export UV_PROJECT_ENVIRONMENT="$1"
+fi
 
-echo "[SenoQuant] Installing uv"
-conda run --name "${ENVIRONMENT_NAME}" python -m pip install --constraint "${REPOSITORY_ROOT}/constraints.txt" uv
-
-echo "[SenoQuant] Installing development dependencies and editable package"
 cd "${REPOSITORY_ROOT}"
-conda run --name "${ENVIRONMENT_NAME}" uv pip install \
-    --system-certs \
-    --python python \
-    pip-system-certs \
-    "napari[all]" \
-    --requirement requirements-test.txt \
-    --editable .
-
+uv sync --locked --managed-python --system-certs
+uv run --no-sync python scripts/development/runtime/check_java.py
 echo "[SenoQuant] Development environment is ready."
-echo "Run: conda activate ${ENVIRONMENT_NAME}"
-echo "Then: python -m pytest -q"

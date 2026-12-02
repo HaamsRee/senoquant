@@ -57,53 +57,31 @@ Reader in [`src/senoquant/reader/core.py`](../src/senoquant/reader/core.py):
 
 ## Development Workflows
 
-### Environment Activation
-The project uses a conda environment called `senoquant-dev`. Always activate this environment before running any commands:
-```bash
-conda activate senoquant-dev
-```
-
 ### Environment Setup
+Use uv 0.13.5 and run your platform setup script from `scripts/development/`. The script provisions OpenJDK 21 in the virtual environment.
 ```bash
-conda create -n senoquant-dev python=3.11
-conda activate senoquant-dev
-pip install uv
-uv pip install "napari[all]"
-uv pip install -e .
-napari  # Opens napari; load plugin from Plugins menu
+uv sync --locked --managed-python --system-certs
+uv run --no-sync python scripts/development/runtime/check_java.py
+uv run --locked python scripts/development/runtime/launch_napari.py --with senoquant
 ```
 
 ### Testing
-Always activate the environment first:
 ```bash
-conda activate senoquant-dev
-pytest  # Runs tests from tests/ with 80% coverage requirement
+uv run --locked python -m pytest -q
 ```
 - Pytest config: `pytest.ini` (coverage settings, pythonpath=src)
-- Test fixtures: `tests/conftest.py` provides stubs for headless GUI dependencies (DummySignal, mock napari layers)
-- Tests use `tmp_path` fixtures extensively for isolated file operations
+- Test fixtures: `tests/conftest.py` provides stubs for headless GUI dependencies.
 
-### StarDist ONNX Conversion (Separate Environment)
-```bash
-conda create -n stardist-convert python=3.11
-conda activate stardist-convert
-pip install uv
-uv pip install tensorflow tf2onnx
-uv pip install --upgrade "protobuf>=6.33.4"  # Force after TF install
-uv pip install -e .
-python -m senoquant.tabs.segmentation.stardist_onnx_utils.onnx_framework.convert.cli \
-  --dim 2 --model 2D_versatile_fluo --output ./onnx_models
-```
-**Important:** Protobuf must be reinstalled AFTER TensorFlow/tf2onnx to avoid runtime import errors.
+### StarDist ONNX Conversion
+Use a separate uv environment for TensorFlow and tf2onnx. See `docs/developer/stardist-onnx.md` for the conversion workflow.
 
 ### Building StarDist Extension
 The compiled NMS extension lives in `stardist_ext/`:
 ```bash
-pip install -U scikit-build-core
-pip wheel ./stardist_ext -w ./wheelhouse
-pip install ./wheelhouse/senoquant_stardist_ext-*.whl
+uv build --wheel --out-dir wheelhouse ./stardist_ext
+uv pip install --python .venv ./wheelhouse/senoquant_stardist_ext-*.whl
 ```
-CI builds wheels via `cibuildwheel` in `.github/workflows/build-stardist-ext.yml`.
+Use `uv run --no-sync` to exercise the local wheel. Release CI builds wheels via `cibuildwheel` in `.github/workflows/publish-stardist-ext.yml`.
 
 ## Code Conventions
 

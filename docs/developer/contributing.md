@@ -21,14 +21,14 @@ bash scripts/development/setup_macos.sh
 bash scripts/development/setup_linux.sh
 ```
 
-The scripts install Python 3.11, Java support, napari, test dependencies, and SenoQuant in editable mode. See the [development installation guide](installation.md#automated-development-setup) for prerequisites, custom environment names, and Windows ARM64 behavior.
+The scripts sync the locked uv environment, install SenoQuant in editable mode, and provision OpenJDK 21. See the [development installation guide](installation.md#automated-development-setup) for platform support and Windows ARM64 behavior.
 
 ### Verify installation
 
 Launch napari and open the plugin from the `Plugins` menu.
 
 ```bash
-napari
+uv run --locked python scripts/development/runtime/launch_napari.py --with senoquant
 ```
 
 Select `Plugins` -> `SenoQuant` to verify the plugin loads correctly.
@@ -40,8 +40,7 @@ Select `Plugins` -> `SenoQuant` to verify the plugin loads correctly.
 The project uses `pytest` with an 80% coverage requirement.
 
 ```bash
-conda activate senoquant-dev
-pytest
+uv run --locked python -m pytest -q
 ```
 
 ### Test configuration
@@ -86,16 +85,10 @@ Tests run without a display server.
 
 ### Building documentation locally
 
-Install documentation dependencies.
-
-```bash
-pip install -r docs/requirements.txt
-```
-
 Serve documentation locally for live preview.
 
 ```bash
-mkdocs serve
+uv run --locked --group docs mkdocs serve
 ```
 
 Visit `http://127.0.0.1:8000` to view the docs.
@@ -103,13 +96,13 @@ Visit `http://127.0.0.1:8000` to view the docs.
 Build the static site.
 
 ```bash
-mkdocs build
+uv run --locked --group docs mkdocs build
 ```
 
 Build strictly before publishing changes.
 
 ```bash
-mkdocs build --strict
+uv run --locked --group docs mkdocs build --strict
 ```
 
 ### Versioned documentation
@@ -121,7 +114,7 @@ Published documentation is versioned with `mike`.
 - The version selector shows `dev` above ordinary release versions. The newest release is marked with the `latest` alias in the selector.
 - Manual runs of the Docs workflow can backfill a version or move aliases through the workflow inputs.
 
-Use `mike serve` when you need to preview the version selector locally.
+Use `uv run --locked --group docs mike serve` to preview the version selector locally.
 Do not use `mkdocs gh-deploy`; it bypasses the version manifest and aliases managed by `mike`.
 
 ### Documentation structure

@@ -84,7 +84,7 @@ Full documentation is available at [https://haamsree.github.io/senoquant/](https
 
 ## Development
 
-See the [contributing guide](https://haamsree.github.io/senoquant/latest/developer/contributing/) for development setup instructions.
+For the locked uv development environment, see the [contributing guide](https://haamsree.github.io/senoquant/latest/developer/contributing/).
 
 ## How to cite
 
