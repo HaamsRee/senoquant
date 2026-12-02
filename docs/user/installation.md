@@ -14,14 +14,14 @@ Before installing, make sure your system meets these requirements:
 
 - **Windows installer**: x64 Windows, plus Windows ARM64 through x64 emulation on Windows 11 24H2 or later.
 - **macOS installer**: Apple Silicon Macs running macOS 14 or later, using native `arm64`. Intel Macs and Rosetta are unsupported.
-- **Linux**: Installer support is under construction.
+- **Linux x86_64**: Use the [manual uv installation](#manual-installation).
 
 ### Runtime notes
 
 - **Manual installs** require Python 3.11.
 - **Windows** can use GPU acceleration when a compatible PyTorch/CUDA setup is available.
 - **Windows ARM64** uses CPU inference through the emulated x64 runtime; CUDA and NPU acceleration are not enabled.
-- **Apple Silicon Macs** can use MPS acceleration.
+- **Apple Silicon** acceleration depends on the model. For example, Cellpose can use MPS when available.
 
 ### Recommended hardware
 
@@ -53,15 +53,15 @@ The **Windows installer** is the easiest and most reliable way to install SenoQu
 2. Run the installer and choose an install location (user profile locations like LocalAppData are recommended).
 3. After installation completes, launch **SenoQuant** from the Start Menu or the desktop icon.
 
-> **Note:** The installer sets up a dedicated conda environment and installs GPU-enabled PyTorch where available. This avoids the common issue where `pip` installs CPU-only PyTorch on Windows.
+> **Note:** The installer uses bundled uv to set up a private Python environment, includes the Microsoft Visual C++ runtime, and downloads OpenJDK 21 automatically. On x64 Windows it installs CUDA-enabled PyTorch with CPU fallback.
 
 On Windows ARM64, the same installer detects the host architecture and installs an x64 CPU runtime. Windows 11 runs this environment through x64 emulation. Windows 11 24H2 (build 26100) or later is required; native ARM64, CUDA, and NPU execution are not currently supported.
 
-> The first launch of napari and the SenoQuant plugin will be slower as napari initializes. The first use of a model may also download several gigabytes from Hugging Face. The installer keeps these models in its managed environment. Subsequent uses are faster, while application upgrades clear the environment and download the models again when first used.
+> The first launch of napari and the SenoQuant plugin will be slower as napari initializes. The first use of a model may also download several gigabytes from Hugging Face. The installer keeps these models in a private cache and carries them forward on upgrade.
 
 #### Uninstall on Windows
 
-Close SenoQuant, then open **Settings > Apps > Installed apps**, find **SenoQuant**, and select **Uninstall**. The uninstaller removes the installer-managed Python environment, its dependencies and runtime-local models, the version marker, and the installation log.
+Close SenoQuant, then open **Settings > Apps > Installed apps**, find **SenoQuant**, and select **Uninstall**. The uninstaller removes the installer-managed Python environment, its dependencies, downloaded models, and the installation log.
 
 The uninstaller does not remove datasets, analysis exports, settings stored outside the install directory, or caches shared with other applications. If SenoQuant's managed Python process is still running, uninstall stops and asks you to close it first.
 
@@ -74,18 +74,12 @@ The **macOS installer** provides a native PKG installer that sets up SenoQuant w
 3. The app installs to `~/Applications/SenoQuant.app`.
 4. Launch **SenoQuant** from Spotlight, Launchpad, or your Applications folder.
 
-> **Note:** On first launch, a Terminal window opens showing installation progress. The initial setup creates a Python environment and installs napari, PyTorch, and SenoQuant dependencies. This may take **5-10 minutes** depending on your internet connection. Subsequent launches will be much faster.
+> **Note:** On first launch, a Terminal window opens showing installation progress. The initial setup uses bundled uv to install the pinned Python runtime and dependencies, and downloads OpenJDK 21. This may take **5-10 minutes** depending on your internet connection. Subsequent launches will be much faster.
 
-> The Python environment, downloaded models, and logs are stored in `~/Library/Application Support/SenoQuant/`, while the app bundle remains at `~/Applications/SenoQuant.app`. Application upgrades rebuild the environment and clear its downloaded models.
+> The Python environment, downloaded models, and logs are stored in `~/Library/Application Support/SenoQuant/`, while the app bundle remains at `~/Applications/SenoQuant.app`. Application upgrades retain downloaded models.
 
-**Architecture Support:** Apple Silicon Macs include MPS (Metal Performance Shaders) acceleration for improved performance.
+## Manual installation
 
-### Linux
+To install a published release on Windows, macOS, or Linux, follow the [manual uv instructions](../developer/installation.md#install-a-published-release). For a source checkout, use the [development setup scripts](../developer/installation.md#automated-development-setup).
 
-Under construction
-
-## Manual installation (conda/pip/uv)
-
-For manual installation using conda, pip, and uv—whether you're on Windows, macOS, Linux, or doing development work—see the [Installation guide in the Developer Guide](../developer/installation.md).
-
-> **Warning:** Manual installations via `pip`/`uv` may not pull a GPU-enabled PyTorch build on Windows. If you need GPU acceleration, use the Windows Installer above. Or, troubleshoot PyTorch installation manually by following the [official PyTorch instructions](https://pytorch.org/get-started/locally/).
+For CUDA acceleration on x64 Windows, use the [Windows installer](#windows) or select a CUDA build using the [PyTorch installation instructions](https://pytorch.org/get-started/locally/).

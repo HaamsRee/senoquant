@@ -31,6 +31,27 @@ function Test-PathWithinDirectory {
     return $Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+function Remove-ManagedDirectory {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    foreach ($entry in [IO.DirectoryInfo]::new($Path).EnumerateFileSystemInfos()) {
+        if ($entry.Attributes -band [IO.FileAttributes]::Directory) {
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                [IO.Directory]::Delete($entry.FullName, $false)
+            } else {
+                Remove-ManagedDirectory -Path $entry.FullName
+            }
+        } else {
+            if (($entry.Attributes -band [IO.FileAttributes]::ReadOnly) -and
+                -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                $entry.IsReadOnly = $false
+            }
+            [IO.File]::Delete($entry.FullName)
+        }
+    }
+    [IO.Directory]::Delete($Path, $false)
+}
+
 try {
     $appRoot = Get-NormalizedPath -Path $AppDir
     $volumeRoot = [System.IO.Path]::GetPathRoot($appRoot).TrimEnd('\', '/')
@@ -42,27 +63,44 @@ try {
     if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf)) {
         throw "SenoQuant ownership marker not found at $markerPath. No runtime files were removed."
     }
-
-    $environmentDir = Get-NormalizedPath -Path (Join-Path $appRoot "env")
-    if (-not (Test-PathWithinDirectory -Path $environmentDir -Directory $appRoot) -or
-        [System.IO.Path]::GetFileName($environmentDir) -ne "env") {
-        throw "Invalid managed environment path: $environmentDir"
+    if ((Get-Item -LiteralPath $appRoot -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        throw "Refusing to clean a linked or redirected installation: $appRoot"
     }
 
-    if (Test-Path -LiteralPath $environmentDir) {
-        $environmentItem = Get-Item -LiteralPath $environmentDir -Force
-        if (($environmentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "Refusing to remove a linked or redirected environment: $environmentDir"
+    $managedDirectories = @()
+    foreach ($directoryName in @('env', 'runtime')) {
+        $directory = Get-NormalizedPath -Path (Join-Path $appRoot $directoryName)
+        if (-not (Test-PathWithinDirectory -Path $directory -Directory $appRoot) -or
+            [System.IO.Path]::GetFileName($directory) -ne $directoryName) {
+            throw "Invalid managed runtime path: $directory"
+        }
+
+        $entry = Get-Item -LiteralPath $directory -Force -ErrorAction SilentlyContinue
+        if ($entry) {
+            if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                throw "Refusing to remove a linked or redirected runtime: $directory"
+            }
+            if ($directoryName -eq 'runtime' -and
+                !(Test-Path -LiteralPath (Join-Path $directory '.senoquant-managed-runtime') -PathType Leaf)) {
+                continue
+            }
+            $managedDirectories += $directory
         }
     }
 
     $activeProcesses = @()
     try {
+        $processDirectories = $managedDirectories + @((Join-Path $appRoot 'tools\python'))
         $activeProcesses = @(
-            Get-Process -Name "python", "pythonw" -ErrorAction SilentlyContinue |
+            Get-Process -Name "python", "pythonw", "uv" -ErrorAction SilentlyContinue |
                 Where-Object {
-                    -not [string]::IsNullOrWhiteSpace($_.Path) -and
-                    (Test-PathWithinDirectory -Path (Get-NormalizedPath $_.Path) -Directory $environmentDir)
+                    if (-not [string]::IsNullOrWhiteSpace($_.Path)) {
+                        $processPath = Get-NormalizedPath $_.Path
+                        ($processPath -eq (Join-Path $appRoot 'tools\uv.exe')) -or
+                            [bool]($processDirectories | Where-Object {
+                                Test-PathWithinDirectory -Path $processPath -Directory $_
+                            })
+                    }
                 }
         )
     } catch {
@@ -81,9 +119,17 @@ try {
         exit 0
     }
 
-    if (Test-Path -LiteralPath $environmentDir) {
-        Write-Host "[SenoQuant] Removing managed runtime: $environmentDir"
-        Remove-Item -LiteralPath $environmentDir -Recurse -Force
+    foreach ($directory in $managedDirectories) {
+        Write-Host "[SenoQuant] Removing managed runtime: $directory"
+        # Use extended-length paths for the deep file trees shipped by scientific wheels.
+        $extended = if ($directory.StartsWith('\\?\')) {
+            $directory
+        } elseif ($directory.StartsWith('\\')) {
+            '\\?\UNC\' + $directory.Substring(2)
+        } else {
+            '\\?\' + $directory
+        }
+        Remove-ManagedDirectory -Path $extended
     }
 
     foreach ($fileName in @("installed_version", "post_install.log")) {

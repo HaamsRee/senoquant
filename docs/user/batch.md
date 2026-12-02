@@ -117,6 +117,7 @@ The Batch tab embeds the Quantification feature editor with batch-safe options.
 
 - If output folder is left empty, Batch defaults to `<input_folder>/batch-output`.
 - If overwrite is off and a target output folder already exists, that item is skipped.
+- When inputs share a basename, keep the same input selection when resuming. Use a separate output folder if you change that selection, since numeric suffixes are assigned from the files in each run.
 
 ### Run section
 
@@ -135,9 +136,6 @@ The Batch tab embeds the Quantification feature editor with batch-safe options.
 - If spot detection is enabled, at least one spot channel is required.
 
 ## Settings integration
-
-Batch no longer has dedicated **Load profile** / **Save profile** buttons.
-Instead:
 
 - Use the **Settings** tab to save or load unified settings bundles.
 - When loading a settings bundle, Batch state is applied automatically if

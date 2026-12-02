@@ -15,7 +15,7 @@ MANAGED_INSTALL_MARKER = ".senoquant-managed-install"
 
 
 def _powershell() -> str | None:
-    return shutil.which("pwsh") or shutil.which("powershell")
+    return shutil.which("powershell") or shutil.which("pwsh")
 
 
 def _run_uninstaller(
@@ -52,6 +52,14 @@ class TestWindowsUninstaller(unittest.TestCase):
             (app_dir / MANAGED_INSTALL_MARKER).write_text("managed", encoding="utf-8")
             (app_dir / "installed_version").write_text("1.2.3", encoding="utf-8")
             (app_dir / "post_install.log").write_text("log", encoding="utf-8")
+            runtime = app_dir / "runtime"
+            (runtime / "models").mkdir(parents=True)
+            (runtime / ".senoquant-managed-runtime").touch()
+            (runtime / "models" / "weights.onnx").touch()
+            if sys.platform == "win32":
+                package = Path("\\\\?\\" + str(runtime)).joinpath(*("linked-wheels" * 6 for _ in range(4)))
+                package.mkdir(parents=True)
+                (package / "input.pb").touch()
             user_file = app_dir / "user-data.txt"
             user_file.write_text("preserve me", encoding="utf-8")
 
@@ -59,6 +67,7 @@ class TestWindowsUninstaller(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse((app_dir / "env").exists())
+            self.assertFalse(runtime.exists())
             self.assertFalse((app_dir / "installed_version").exists())
             self.assertFalse((app_dir / "post_install.log").exists())
             self.assertTrue((app_dir / MANAGED_INSTALL_MARKER).is_file())
@@ -95,7 +104,7 @@ class TestWindowsUninstaller(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary_dir:
             app_dir = Path(temporary_dir) / "SenoQuant"
-            environment_dir = app_dir / "env"
+            environment_dir = app_dir / "tools" / "python" / "3.11.17"
             environment_dir.mkdir(parents=True)
             (app_dir / MANAGED_INSTALL_MARKER).write_text("managed", encoding="utf-8")
             managed_python = environment_dir / "python.exe"
@@ -129,6 +138,31 @@ class TestWindowsUninstaller(unittest.TestCase):
 
             self.assertEqual(result.returncode, 20, result.stderr)
             self.assertTrue(managed_python.is_file())
+
+    def test_does_not_follow_model_cache_junction_when_cleaning_runtime(self) -> None:
+        if sys.platform != "win32" or not _powershell():
+            self.skipTest("Windows junctions are unavailable")
+
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            root = Path(temporary_dir)
+            app_dir = root / "SenoQuant"
+            runtime = app_dir / "runtime"
+            runtime.mkdir(parents=True)
+            (app_dir / MANAGED_INSTALL_MARKER).touch()
+            (runtime / ".senoquant-managed-runtime").touch()
+            outside = root / "external"
+            outside.mkdir()
+            data = outside / "user-data.txt"
+            data.write_text("preserve me", encoding="utf-8")
+            command = "New-Item -ItemType Junction -Path $env:SQ_LINK -Target $env:SQ_TARGET | Out-Null"
+            subprocess.run([_powershell(), "-NoProfile", "-Command", command], check=True,
+                           env={**os.environ, "SQ_LINK": str(runtime / "models"), "SQ_TARGET": str(outside)})
+
+            result = _run_uninstaller(app_dir)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(runtime.exists())
+            self.assertEqual(data.read_text(encoding="utf-8"), "preserve me")
 
     def test_installer_packages_and_invokes_cleanup(self) -> None:
         build_script = (WINDOWS_INSTALLER / "build_windows_installer.ps1").read_text(

@@ -50,7 +50,7 @@ Single run flow:
 
 1. `VisualizationTab._process_plots()` validates selected-marker thresholds, then gathers markers/thresholds.
 2. It calls `VisualizationBackend.process(..., save=False, cleanup=False)` if validation passes.
-3. Backend calls each handler's `plot(temp_dir, input_path, export_format, markers, thresholds)`.
+3. Backend passes the input directory to each handler's `plot(temp_dir, input_path, export_format, markers, thresholds)`. The file chosen in the marker discovery dialog supplies column names only. Handlers pick their own input table from the directory.
 4. Returned paths are stored in `VisualizationResult.plot_outputs`.
 5. Frontend renders preview files from those output paths.
 
@@ -61,7 +61,7 @@ Save flow:
 3. Output paths in `PlotExportResult.outputs` are updated to final destinations.
 4. If no routed files exist and save triggers a rerun, threshold validation is applied before rerunning.
 
-## Current built-in handlers
+## Built-in handlers
 
 - `Spatial Plot` (`spatialplot.py`): categorical marker assignment using thresholded first-match precedence.
 - `UMAP` (`umap.py`): UMAP embedding from marker intensity features (threshold clipping supported).
@@ -138,7 +138,7 @@ class MyPlot(SenoQuantPlot):
 
 ## Dependency notes
 
-Dependency loading is currently mixed:
+Dependencies may be loaded during plot discovery or when a handler runs:
 
 - `SpatialPlot` and `DoubleExpressionPlot` import `pandas`/`matplotlib`
   inside `plot()`.

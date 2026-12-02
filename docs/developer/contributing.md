@@ -25,13 +25,13 @@ The scripts sync the locked uv environment, install SenoQuant in editable mode, 
 
 ### Verify installation
 
-Launch napari and open the plugin from the `Plugins` menu.
+Launch napari with the plugin enabled.
 
 ```bash
 uv run --locked python scripts/development/runtime/launch_napari.py --with senoquant
 ```
 
-Select `Plugins` -> `SenoQuant` to verify the plugin loads correctly.
+Verify that the SenoQuant dock widget opens.
 
 ## Testing
 
@@ -47,7 +47,7 @@ uv run --locked python -m pytest -q
 
 - **Config file**: `pytest.ini` specifies coverage thresholds and test discovery.
 - **Fixtures**: `tests/conftest.py` provides stubs for headless GUI dependencies (DummySignal and mock napari layers).
-- **Coverage**: Tests require >=80% line coverage to pass.
+- **Coverage**: Tests require at least 80% line coverage for the sources included by `.coveragerc`.
 
 ### Writing tests
 
@@ -79,7 +79,7 @@ Tests run without a display server.
 
 - Qt dependencies are stubbed in `conftest.py`.
 - Avoid importing GUI modules at top level in test files.
-- Use `pytest-qt` for Qt-specific testing when needed.
+- Use the existing Qt stubs and widget smoke tests for headless UI wiring checks.
 
 ## Documentation
 
@@ -110,7 +110,7 @@ uv run --locked --group docs mkdocs build --strict
 Published documentation is versioned with `mike`.
 
 - Pushes to `main` or `master` publish the `dev` documentation version.
-- Published GitHub releases publish the release tag as an immutable docs version, strip the `senoquant-v` prefix from the tag name, update the `latest` alias, and make `latest` the default route for `https://haamsree.github.io/senoquant/`.
+- Published GitHub releases deploy a named docs version, update the `latest` alias, and make `latest` the default route. The workflow strips the `senoquant-v` prefix from application release tags.
 - The version selector shows `dev` above ordinary release versions. The newest release is marked with the `latest` alias in the selector.
 - Manual runs of the Docs workflow can backfill a version or move aliases through the workflow inputs.
 
@@ -121,14 +121,14 @@ Do not use `mkdocs gh-deploy`; it bypasses the version manifest and aliases mana
 
 - **User guide** (`docs/user/`): End-user documentation for each plugin tab.
 - **Developer guide** (`docs/developer/`): Architecture, models, features, and contribution details.
-- **API reference** (`docs/api/`): Auto-generated via mkdocstrings (do not edit manually).
+- **API reference** (`docs/api/`): The checked-in index selects the objects that mkdocstrings renders from source docstrings.
 
 ### Writing documentation
 
 - Use **Markdown** with Material for MkDocs extensions.
 - Include **code examples** with proper syntax highlighting.
 - Add **screenshots** to `docs/assets/` for UI documentation.
-- Reference specific line numbers when linking to code, for example: `[file.py](file.py#L10)`.
+- Use repository-relative paths in code spans, or link to a GitHub source URL when citing a specific line.
 
 ## Code conventions
 
@@ -159,8 +159,7 @@ Do not use `mkdocs gh-deploy`; it bypasses the version manifest and aliases mana
 
 ### Core dependencies
 
-- **napari**: Not pinned in `pyproject.toml`; install separately.
-- **Qt**: Via QtPy (supports PyQt5, PyQt6, PySide2, and PySide6).
+- **napari and Qt**: The locked development environment and the native installers use napari with PyQt6. The package's `all` extra also installs napari.
 - **BioIO**: Format-agnostic image reader with 50+ plugins.
 - **ONNX Runtime**: For StarDist model inference.
 
@@ -224,7 +223,7 @@ See [Adding tabs](adding-tabs.md) for the full wiring checklist.
 
 ### Pull request checklist
 
-- [ ] Tests pass locally (`pytest`).
+- [ ] Tests pass locally (`uv run --locked python -m pytest -q`).
 - [ ] Code follows style conventions.
 - [ ] New features have test coverage.
 - [ ] Documentation is updated (user docs, docstrings, and developer guides).
@@ -244,7 +243,7 @@ Improve U-FISH spot detector threshold behavior
 
 ## Common pitfalls
 
-1. **Protobuf version conflicts**: Reinstall protobuf after TensorFlow when doing ONNX conversion.
+1. **Converter dependency conflicts**: Use the separate environment in the [StarDist ONNX guide](stardist-onnx.md).
 2. **Headless testing**: `conftest.py` stubs handle missing Qt/napari; avoid top-level GUI imports in test files.
 3. **Model not discovered**:
    - Segmentation/Spots: check folder naming and confirm `details.json` exists.

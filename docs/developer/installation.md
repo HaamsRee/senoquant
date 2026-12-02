@@ -42,7 +42,7 @@ The `dev` group includes napari and the `test` group. CI installs the `test` gro
 
 ## Scientific baseline
 
-The Windows x64 reference in `tests/development/scientific_baseline_windows_x64.json` was captured with Python 3.11.18 from the pre-migration Conda environment at commit `3448773`. The fixtures exercise 2D and anisotropic 3D OME-TIFF loading, real StarDist and U-FISH inference, and marker and spot CSV exports. The report records readers, calibration, actual ONNX execution providers, checkpoint hashes, label masks and geometry, and table contents. CSV fixture paths are relative to the fixture directory.
+The Windows x64 reference in `tests/development/scientific_baseline_windows_x64.json` records the Conda-based development environment at commit `3448773` with Python 3.11.18. The fixtures exercise 2D and anisotropic 3D OME-TIFF loading, real StarDist and U-FISH inference, and marker and spot CSV exports. The report records readers, calibration, actual ONNX execution providers, checkpoint hashes, label masks and geometry, and table contents. CSV fixture paths are relative to the fixture directory.
 
 Compare on the same platform and backend. The Windows reference uses CPU inference. SciJava selected Java 11.0.33, and the reader used OME-TIFF metadata after BioFormats failed to load a Java dependency. Use `--managed-java` to exercise the launcher's JDK 21 and allow the intentional Java version difference while comparing the scientific outputs. The first uncached run can download the pinned ONNX files.
 
@@ -54,81 +54,51 @@ Default downloads from `HaamsRee/senoquant-models` use revision `6fb2fa5c7cde4d1
 
 ## Install a published release
 
-These commands install the package from PyPI in a separate environment.
+Install [uv 0.13.5](https://docs.astral.sh/uv/getting-started/installation/) and create a directory for the installation. Choose a version from the [PyPI release history](https://pypi.org/project/senoquant/#history) and put that release's `constraints.txt` from its [GitHub tag](https://github.com/HaamsRee/senoquant/tags) in the installation directory.
 
-## Create an environment
+### Create the environment
 
-In your terminal (Command Prompt/PowerShell on Windows, Terminal on macOS/Linux), create and activate a new conda environment with Python 3.11.
-
-```bash
-conda create -n senoquant -c conda-forge python=3.11 "pip>=26.2.2" "conda-forge::ca-certificates>=2026.10.19" "conda-forge::certifi>=2026.10.19"
-conda activate senoquant
-```
-
-You should see `(senoquant)` at the beginning of your terminal prompt, indicating that the environment is active.
-
-## Install uv and napari
-
-For `1.0.0b14`, download the release's [constraints.txt](https://raw.githubusercontent.com/HaamsRee/senoquant/senoquant-v1.0.0-beta14/constraints.txt) into your current directory before continuing. Use this file with every installation command below to retain the shared scientific dependency versions.
-
-We strongly recommend using `uv` instead of `pip` because standard pip often has difficulty solving complex dependencies. `uv` is also *much* faster.
+In the installation directory, run the following commands. Replace `VERSION` with the PyPI version you chose.
 
 ```bash
-python -m pip install --constraint constraints.txt uv
-uv pip install --system-certs --constraint constraints.txt pip-system-certs
-uv pip install --system-certs --constraint constraints.txt "napari[all]"
+uv venv --managed-python --python 3.11.17
+uv pip install --python .venv --system-certs --constraint constraints.txt pip pip-system-certs "napari[all]" "senoquant==VERSION"
 ```
 
-> **Note:** `pip-system-certs` enables Python to use your system's certificate store for SSL verification. This helps avoid certificate errors when downloading packages or models, especially on corporate networks or systems with custom certificate authorities.
-> The bundled installers also run `uv` with `--system-certs` and clear `SSL_CERT_FILE` / `SSL_CERT_DIR` inside the micromamba child process so package downloads use the OS trust store during post-install setup.
+On Windows ARM64, use `--python cpython-3.11.17-windows-x86_64` in the first command. This uses the x64 environment through Windows 11 24H2 emulation.
 
-Alternatively, using standard `pip`:
+`--system-certs` enables system trust for uv downloads. `pip-system-certs` enables system trust when Python starts, including for downloads made by SenoQuant. SenoQuant checks that certificate and hostname verification are enabled.
+
+On Windows, manual installations use the x64 [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170#visual-c-v14-redistributable). For CUDA acceleration on x64 Windows, use the [Windows installer](../user/installation.md#windows) or choose a CUDA build using the [PyTorch installation instructions](https://pytorch.org/get-started/locally/).
+
+### Set up Java for BioFormats
+
+Install [Temurin OpenJDK 21](https://adoptium.net/installation/) for the architecture of your Python environment. In the shell you use to launch SenoQuant, set `JAVA_HOME` to the JDK directory and put its `bin` directory first on `PATH`.
+
+```powershell
+# Windows PowerShell. Use your installed JDK path.
+$env:JAVA_HOME = 'C:\path\to\jdk-21'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+```
 
 ```bash
-python -m pip install --constraint constraints.txt "napari[all]"
+# macOS
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+export PATH="$JAVA_HOME/bin:$PATH"
 ```
-
-## Install SenoQuant
 
 ```bash
-uv pip install --system-certs --constraint constraints.txt "senoquant==1.0.0b14"
+# Linux. Use your installed JDK path.
+export JAVA_HOME=/path/to/jdk-21
+export PATH="$JAVA_HOME/bin:$PATH"
 ```
 
-SenoQuant requires `pip-system-certs`, which is installed as a runtime dependency.
-Restart Python/napari after installing it. The plugin checks system-trust
-initialization before loading and stops with an error if the default SSL context
-is unavailable or certificate/hostname verification is disabled. This also applies
-to offline use.
+### Launch a published release
 
-Alternatively, using standard `pip` (not recommended. This might be fine for napari, but often fails for SenoQuant):
+From the installation directory, run the following command in the shell you configured for Java. It selects your JDK and loads ONNX Runtime before napari starts.
 
 ```bash
-python -m pip install --constraint constraints.txt "senoquant==1.0.0b14"
+uv run --no-project --python .venv python -c "import onnxruntime, scyjava; scyjava.config.set_java_constraints(fetch='never', version='21'); from napari.__main__ import main; main()" --with senoquant
 ```
 
-> **Warning (Windows):** Installing via `pip`/`uv` may not pull a GPU-enabled PyTorch build on Windows. If you need GPU acceleration, use the [Windows installer](../user/installation.md#windows) instead. Or, troubleshoot PyTorch installation manually by following the [official PyTorch instructions](https://pytorch.org/get-started/locally/).
-
-### BioFormats (Java) setup
-
-SenoQuant uses format-specific BioIO readers (for example `bioio-czi`, `bioio-ome-tiff`, and `bioio-ome-zarr`) for fast data loading and uses BioFormats via `bioio-bioformats` for metadata extraction when available. BioFormats requires Java. The bundled installers install OpenJDK, JPype, and scyjava into their dedicated environments; manual conda installs should include `openjdk`, `jpype1`, and `scyjava`.
-
-If you get a `JVMNotFoundException` when reading images, set `JAVA_HOME` manually:
-
-- **macOS/Linux:** `export JAVA_HOME=$CONDA_PREFIX`
-- **Windows:** `set JAVA_HOME=%CONDA_PREFIX%\Library`
-
-### Optional dependencies
-
-- `uv pip install --system-certs --constraint constraints.txt "senoquant[all]==1.0.0b14"` for full stack.
-
-## Launch
-
-Start napari from your terminal:
-
-```bash
-napari --with senoquant
-```
-
-> The first launch of napari and the SenoQuant plugin will be slower as napari initializes and SenoQuant downloads model files (a few GBs) from Hugging Face. Subsequent launches will be faster as models are cached locally.
-
-> Make sure the terminal remains open while using napari to keep it running. The terminal also displays useful info/warning/error messages.
+The first use of a model can download several GB from Hugging Face. Keep the terminal open while napari runs to see its status and messages.

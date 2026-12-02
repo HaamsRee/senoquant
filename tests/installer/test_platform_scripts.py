@@ -70,38 +70,22 @@ class TestPlatformScripts(unittest.TestCase):
         build_script = (
             WINDOWS_INSTALLER / "build_windows_installer.ps1"
         ).read_text(encoding="utf-8")
-        post_install = (WINDOWS_INSTALLER / "post_install.ps1").read_text(
-            encoding="utf-8",
-        )
+        runtime = (WINDOWS_INSTALLER / "runtime.ps1").read_text(encoding="utf-8")
+        bundled = (REPOSITORY_ROOT / "installer" / "prepare_runtime.py").read_text(encoding="utf-8")
         inno_setup = (WINDOWS_INSTALLER / "senoquant.iss").read_text(
             encoding="utf-8",
         )
 
-        self.assertIn('"platform.ps1"', build_script)
-        self.assertIn("Test-SenoQuantWindowsArm64", post_install)
-        self.assertIn(
-            "Installing CPU PyTorch for Windows ARM64 x64 emulation",
-            post_install,
-        )
-        self.assertIn("https://download.pytorch.org/whl/cpu", post_install)
-        self.assertIn("$windowsBuild -lt 26100", post_install)
-        self.assertIn("CPUExecutionProvider", post_install)
-        self.assertIn("& $uvExe pip install", post_install)
-        self.assertIn("ForEach-Object { $_.ToString() }", post_install)
-        self.assertIn('$ErrorActionPreference = "Continue"', post_install)
-        self.assertNotIn("senoquant_uv_install.py", post_install)
-        self.assertNotIn('"--force-reinstall"', post_install)
+        self.assertIn("'platform.ps1'", build_script)
+        self.assertIn("'runtime.ps1'", build_script)
+        self.assertIn("if (Test-SenoQuantWindowsArm64)", runtime)
+        self.assertIn("-lt 26100", runtime)
+        self.assertIn("$profile = 'windows-cpu'", runtime)
+        self.assertIn('("windows-cu121", "windows-cpu")', bundled)
+        self.assertIn("-win_amd64.whl", bundled)
         self.assertIn("ArchitecturesAllowed=x64compatible", inno_setup)
-        self.assertLess(
-            post_install.index("Installing CPU PyTorch"),
-            post_install.index("Installing napari"),
-        )
-        self.assertLess(
-            post_install.index("Installing napari"),
-            post_install.index("Installing SenoQuant wheel"),
-        )
 
-    def test_postinstall_requires_bundled_constraints_before_setup(self) -> None:
+    def test_postinstall_requires_bundled_dependency_manifest_before_setup(self) -> None:
         powershell = _powershell()
         if powershell is None:
             self.skipTest("PowerShell is unavailable")
@@ -123,8 +107,8 @@ class TestPlatformScripts(unittest.TestCase):
                 check=False,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Constraints file not found", result.stdout + result.stderr)
-            self.assertEqual(list(Path(app_dir).iterdir()), [])
+            self.assertIn("Bundled dependency manifest not found", result.stdout + result.stderr)
+            self.assertFalse((Path(app_dir) / "runtime").exists())
 
     def test_windows_development_sync_stops_before_java_on_failure(self) -> None:
         powershell = _powershell()
@@ -244,7 +228,7 @@ fi
                             )
                         self.assertEqual(log.read_text().splitlines(), expected_calls)
 
-    def test_native_launchers_keep_models_in_managed_environment(self) -> None:
+    def test_native_launchers_use_the_shared_runtime(self) -> None:
         windows_launcher = (WINDOWS_INSTALLER / "launch_senoquant.ps1").read_text(
             encoding="utf-8"
         )
@@ -252,11 +236,5 @@ fi
             encoding="utf-8"
         )
 
-        self.assertIn(
-            '$env:SENOQUANT_MODEL_DIR = Join-Path $envDir "models"',
-            windows_launcher,
-        )
-        self.assertIn(
-            'export SENOQUANT_MODEL_DIR="${ENV_DIR}/models"',
-            macos_launcher,
-        )
+        self.assertIn("Invoke-SenoQuantRuntime -AppDir $PSScriptRoot -Mode launch", windows_launcher)
+        self.assertIn('"${RESOURCES_DIR}/post_install.sh" "${RESOURCES_DIR}" launch', macos_launcher)

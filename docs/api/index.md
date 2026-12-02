@@ -1,6 +1,6 @@
 # API Reference
 
-This page is generated automatically from docstrings using `mkdocstrings`.
+This index uses mkdocstrings to render the selected objects from their source docstrings.
 
 ## Package Overview
 
@@ -55,6 +55,10 @@ This page is generated automatically from docstrings using `mkdocstrings`.
 
 ::: senoquant.tabs.prediction.models.base
 
+## SenNet Portal
+
+::: senoquant.tabs.sennet_portal.backend
+
 ## Quantification
 
 ### Backend
@@ -68,6 +72,10 @@ This page is generated automatically from docstrings using `mkdocstrings`.
 ### ROI Configuration
 
 ::: senoquant.tabs.quantification.features.roi
+
+## Visualization
+
+::: senoquant.tabs.visualization.backend
 
 ## Batch Processing
 

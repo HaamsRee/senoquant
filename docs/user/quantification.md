@@ -51,7 +51,7 @@ Measures channel intensity and morphological properties within segmentation labe
 - **Channel** (dropdown per row): Select an image layer to measure intensities from.
 - **Set threshold** (checkbox per row): Enable intensity thresholding.
 
-    - **Threshold** (slider): Threshold level (enabled when checkbox checked). The values set here are linked to the napari layer contrast limits for easy visualization. **Mean** intensities outside and within the thresholded region will marked in the output files.
+    - **Threshold** (slider) sets the bounds and updates the napari layer contrast limits. The export compares each cell's mean intensity with those bounds.
     - **Method** (dropdown): Various thresholding methods:
 
         - `Manual`: Set threshold using slider.
@@ -98,19 +98,19 @@ Measures channel intensity and morphological properties within segmentation labe
 
 **Morphological metrics (3D images):**
 
-- `morph_volume` - Volume in pixels.
+- `morph_volume` - Volume in voxels.
 - `morph_volume_um3` - Volume in µm³ (if pixel sizes available).
 - Limited shape descriptors (regionprops 3D limitation).
 
 **Centroid coordinates:**
 
-- 2D: `centroid_y`, `centroid_x` (pixels and µm if available).
-- 3D: `centroid_z`, `centroid_y`, `centroid_x` (pixels and µm if available).
+- `centroid_<axis>_pixels` gives `y` and `x` coordinates in 2D, or `z`, `y`, and `x` coordinates in 3D.
+- `centroid_<axis>_um` gives the corresponding coordinates in micrometers when calibration is available.
 
 **Intensity metrics (per channel):**
 
 - `<channel>_mean_intensity` - Mean pixel intensity.
-- `<channel>_integrated_intensity` - mean × area × pixel_volume.
+- `<channel>_integrated_intensity` - Raw sum multiplied by the physical area of one pixel in 2D or the physical volume of one voxel in 3D. It equals the raw sum when calibration is unavailable.
 - `<channel>_raw_integrated_intensity` - Sum of pixel values.
 
 **Thresholded intensity (when enabled):**
@@ -131,7 +131,7 @@ Measures channel intensity and morphological properties within segmentation labe
 **Reference columns:**
 
 - `label_id` - Unique ID of the segmentation instance (a nucleus or a cytoplasm).
-- `file_path` - Full source path.
+- `file_path` - Source path when available in the layer metadata.
 - `segmentation_type` - "nuclear" or "cytoplasmic".
 - `overlaps_with` - Semicolon-separated list of overlapping labels from other segmentations in this feature, using sanitized segmentation tokens like `<segmentation_token>_<label_id>`.
 

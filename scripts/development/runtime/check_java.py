@@ -78,25 +78,30 @@ def configure_java() -> Path:
     return java_home
 
 
-def main() -> None:
-    import cjdk
-    import jpype
+def verify_java(java_home: Path) -> None:
+    """Check which JVM actually starts through JPype."""
     import scyjava
 
-    try:
-        java_home = configure_java()
-        scyjava.start_jvm()
-    except (
-        BadZipFile, cjdk.CjdkError, OSError, RuntimeError, tarfile.TarError,
-        jpype.JVMNotFoundException,
-    ) as exc:
-        raise SystemExit(f"Could not provision or start the development JDK: {exc}") from exc
+    scyjava.start_jvm()
     system = scyjava.jimport("java.lang.System")
     version = system.getProperty("java.version")
     loaded_home = Path(str(system.getProperty("java.home"))).resolve()
     if system.getProperty("java.specification.version") != "21" or loaded_home != java_home.resolve():
-        raise SystemExit(f"Expected the managed OpenJDK 21, found Java {version} at {loaded_home}.")
+        raise RuntimeError(f"Expected the managed OpenJDK 21, found Java {version} at {loaded_home}.")
     print(f"Java {version} ({system.getProperty('os.arch')}) loaded through JPype at {loaded_home}.")
+
+
+def main() -> None:
+    import cjdk
+    import jpype
+
+    try:
+        verify_java(configure_java())
+    except (
+        BadZipFile, cjdk.CjdkError, OSError, RuntimeError, tarfile.TarError,
+        jpype.JVMNotFoundException,
+    ) as exc:
+        raise SystemExit(f"Could not provision or start the managed JDK: {exc}") from exc
 
 
 if __name__ == "__main__":

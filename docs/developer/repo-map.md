@@ -11,7 +11,10 @@ This page summarizes the current repository layout and where core behavior is im
 - `_vendor/ufish/`: vendored U-FISH code used by spot detection support.
 - `installer/`: installer build assets and scripts.
 - `scripts/development/`: uv-based editable development setup scripts for Windows, macOS, and Linux.
-- `res/`: extra resources used by packaging/install flows.
+- `scripts/development/runtime/`: shared JDK setup and napari launcher.
+- `scripts/development/scientific_baseline/`: reference capture and comparison for scientific outputs.
+- `model_benchmarking/`: segmentation benchmark scripts and notebooks.
+- `.github/workflows/`: test, docs, installer, and PyPI workflows.
 
 ## Package entry points (`src/senoquant`)
 
@@ -37,7 +40,7 @@ This page summarizes the current repository layout and where core behavior is im
 - `spots/models/`: built-in detectors (`rmp`, `ufish`) plus shared detector base classes.
 - `prediction/`: prediction tab UI/backend and prediction model orchestration.
 - `prediction/models/`: built-in placeholder model (`demo_model`) and shared prediction model base class.
-- `sennet_portal/`: SenNet dataset discovery/download UI/backend.
+- `sennet_portal/`: SenNet dataset discovery and download UI/backend, with helpers in `_frontend/` and `_backend/`.
 - `quantification/`: quantification tab UI/backend.
 - `quantification/features/`: feature system (`Markers`, `Spots`) with per-feature config/UI/export modules.
 - `visualization/`: visualization tab UI/backend.
@@ -52,6 +55,8 @@ This page summarizes the current repository layout and where core behavior is im
 - `models/<name>/details.json`: metadata-driven settings schema used by segmentation/spots.
 - `models/<name>/model.py`: runtime implementation class (segmentation, spots, prediction).
 - Prediction models do not require `details.json`; model UI is defined directly in code.
+
+Installer tests and their scientific reference live in `tests/installer/`. The development scientific reference lives in `tests/development/`.
 
 ## Test layout highlights (`tests/senoquant`)
 

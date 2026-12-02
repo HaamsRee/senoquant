@@ -38,7 +38,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\post_install.ps1"" ""{app}"" ""{#AppVersion}"""; Flags: waituntilterminated; StatusMsg: "Setting up SenoQuant environment..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\post_install.ps1"" ""{app}"""; Flags: waituntilterminated; StatusMsg: "Setting up SenoQuant environment..."
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -AppDir ""{app}"""; Flags: waituntilterminated runhidden skipifdoesntexist logoutput; RunOnceId: "SenoQuantRuntimeCleanup"
@@ -85,20 +85,30 @@ begin
 
 	parameters := '-NoProfile -ExecutionPolicy Bypass -File "' + scriptPath +
 		'" -AppDir "' + ExpandConstant('{app}') + '" -CheckOnly';
-	if Exec(
+	if not Exec(
 		ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
 		parameters,
 		'',
 		SW_HIDE,
 		ewWaitUntilTerminated,
 		resultCode
-	) and (resultCode = 20) then
+	) then
+	begin
+		MsgBox('SenoQuant could not check its runtime before uninstalling.', mbError, MB_OK);
+		Result := False;
+	end
+	else if resultCode = 20 then
 	begin
 		MsgBox(
 			'SenoQuant is still running. Close it before uninstalling.',
 			mbError,
 			MB_OK
 		);
+		Result := False;
+	end
+	else if resultCode <> 0 then
+	begin
+		MsgBox('SenoQuant could not verify its runtime paths for uninstall.', mbError, MB_OK);
 		Result := False;
 	end;
 end;

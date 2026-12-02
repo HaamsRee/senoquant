@@ -33,8 +33,6 @@ On Windows ARM64, add `--python cpython-3.11.17-windows-x86_64` to the
 
 ## CLI usage
 
-The converter is currently exposed as a Python module CLI.
-
 Convert pretrained 2D model:
 
 ```bash

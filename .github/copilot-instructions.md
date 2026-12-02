@@ -10,14 +10,16 @@ SenoQuant is a napari plugin for spatial quantification of senescence markers in
 
 ### Tab-Based UI Structure
 
-The main widget (`src/senoquant/_widget.py`) composes 7 tabs:
+The main widget (`src/senoquant/_widget.py`) composes eight tabs.
+
+- **SenNet Portal** → dataset discovery and downloads
 - **Segmentation** → nuclear/cytoplasmic segmentation
-- **Spots** → spot detection (udwt, rmp models)
-- **Prediction** → prediction models for senescence analysis
+- **Spots** → spot detection with RMP and U-FISH
+- **Prediction** → model-defined controls and output layers
 - **Quantification** → feature extraction (markers, spots, ROI)
 - **Visualization** → visualization and inspection tools
 - **Batch** → automated processing pipeline
-- **Settings** → model preloading preferences
+- **Settings** → save and load Segmentation, Spots, and Batch settings bundles
 
 Each tab follows **frontend/backend split**:
 - `frontend.py` → Qt UI (QWidget construction, signals)
@@ -27,11 +29,11 @@ Each tab follows **frontend/backend split**:
 
 **Segmentation models:** `src/senoquant/tabs/segmentation/models/<model_name>/`
 - `details.json` → metadata (name, version, tasks, UI settings schema)
-- `model.py` (optional) → subclass of `SenoQuantSegmentationModel`
-- Discovered at runtime by scanning folders; first subclass is instantiated
+- `model.py` → runnable subclass of `SenoQuantSegmentationModel`
+- The backend scans model folders for manifests and loads the implementation when needed.
 
 **Spot detectors:** `src/senoquant/tabs/spots/models/<detector_name>/`
-- Same pattern: `details.json` + optional `model.py` (subclass `SenoQuantSpotDetector`)
+- `details.json` describes the detector and `model.py` defines a `SenoQuantSpotDetector` subclass.
 
 **Quantification features:** `src/senoquant/tabs/quantification/features/<feature>/`
 - Subclass `SenoQuantFeature`, define `feature_type` and `order`
@@ -39,12 +41,14 @@ Each tab follows **frontend/backend split**:
 
 ### Batch Processing Pipeline
 
-[`BatchBackend.run_job()`](../src/senoquant/tabs/batch/backend.py) orchestrates:
+[`BatchBackend.process_folder()`](../src/senoquant/tabs/batch/backend.py) orchestrates these steps.
+
 1. Enumerate input files + resolve channel names to indices
 2. Run segmentation tasks (nuclear/cytoplasmic) if enabled
 3. Run spot detection for selected channels
 4. Build lightweight `BatchViewer` shim → run quantification
 5. Write masks and quantification outputs to disk
+6. Persist the effective batch job in `senoquant_settings.json`
 
 Batch config is serialized/deserialized via `BatchJobConfig` dataclasses in [config.py](../src/senoquant/tabs/batch/config.py).
 
@@ -52,7 +56,7 @@ Batch config is serialized/deserialized via `BatchJobConfig` dataclasses in [con
 
 Reader in [`src/senoquant/reader/core.py`](../src/senoquant/reader/core.py):
 - Uses `BioImage.determine_plugin()` to validate files
-- Iterates scenes + channels → creates napari layers with fixed colormap cycle
+- Creates napari layers for the selected scenes and their channels, using OME colors when available and a default colormap cycle as a fallback.
 - Supports multi-scene files when BioIO detects multiple scenes
 
 ## Development Workflows
@@ -96,11 +100,11 @@ Use `uv run --no-sync` to exercise the local wheel. Release CI builds wheels via
     {
       "key": "object_diameter_px",
       "label": "Object diameter (px)",
-      "type": "float",  // "int", "float", or "bool"
+      "type": "float",
       "decimals": 1,
       "min": 1.0, "max": 500.0, "default": 30.0,
-      "enabled_by": ["other_key"],  // Optional conditional visibility
-      "disabled_by": ["another_key"]
+      "enabled_by": "other_key",
+      "disabled_by": "another_key"
     }
   ]
 }
@@ -108,21 +112,19 @@ Use `uv run --no-sync` to exercise the local wheel. Release CI builds wheels via
 
 ### Dataclass Usage
 - Heavy use of `@dataclass(slots=True)` for config objects (batch, quantification features)
-- Serialization via `asdict()` → JSON for batch job persistence
+- Use the Batch config serialization helpers for settings bundles.
 
 ### Frontend Signal Patterns
-- Use Qt signals for backend → frontend communication
-- Backend classes emit signals when processing completes or errors occur
-- Frontend connects signals in `__init__` to update UI state
+- Frontend workers use Qt signals to relay results and errors from background work.
 
 ### Layer Name Conventions
-- Segmentation outputs: `"Nuclear Mask"`, `"Cytoplasmic Mask"`
-- Spot labels: `spot_label_name(channel_name)` → `"{channel_name} spots"`
+- Segmentation outputs use `<image>_<model>_nuc_labels` or `<image>_<model>_cyto_labels`.
+- Spot outputs use `<image>_<detector>_spot_labels`.
 
 ## Common Pitfalls
 
 1. **BioIO reader failures on large files:** Install dedicated plugins (`bioio-ome-tiff`, `bioio-nd2`, etc.) instead of relying on generic readers
-2. **Protobuf version conflicts:** Always reinstall protobuf AFTER TensorFlow when doing ONNX conversion
+2. **ONNX conversion dependencies:** Use the separate environment in `docs/developer/stardist-onnx.md`.
 3. **Headless testing:** Import stubs in `conftest.py` handle missing Qt/napari; don't import GUI modules at top level in tests
 4. **Model not discovered:** Check folder name matches expectations; ensure `details.json` exists
 5. **Batch quantification failures:** Verify `BatchViewer` shim has correct layer names matching quantification feature expectations
@@ -132,8 +134,8 @@ Use `uv run --no-sync` to exercise the local wheel. Release CI builds wheels via
 ### New Segmentation Model
 1. Create `src/senoquant/tabs/segmentation/models/<model_name>/`
 2. Add `details.json` with tasks (`nuclear`/`cytoplasmic` support)
-3. Optionally add `model.py` with `SenoQuantSegmentationModel` subclass
-4. Implement `predict()` method returning labeled mask
+3. Add `model.py` with a `SenoQuantSegmentationModel` subclass.
+4. Implement `run()` to return a result dictionary with a `masks` entry.
 
 ### New Quantification Feature
 1. Create module under `features/<feature_name>/`
@@ -148,5 +150,5 @@ Use `uv run --no-sync` to exercise the local wheel. Release CI builds wheels via
 ## Documentation
 - User docs: `docs/user/*.md` (installation, quickstart, segmentation, quantification, batch)
 - Developer docs: `docs/developer/*.md` (architecture, models, contributing)
-- Docs built with MkDocs Material: `mkdocs serve` for local preview
+- Preview the docs with `uv run --locked --group docs mkdocs serve`.
 - CI publishes to GitHub Pages via `.github/workflows/docs.yml`

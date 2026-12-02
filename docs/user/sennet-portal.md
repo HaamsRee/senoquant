@@ -57,8 +57,7 @@ See the official Globus instructions:
 
 ## Supported extensions
 
-The portal no longer filters search results by reader-supported extensions before download.
-SenoQuant still relies on its reader support when opening downloaded image files later.
+The portal downloads whole datasets. SenoQuant checks individual files against its installed readers when you open them later.
 
 ## Dataset table columns and filters
 
