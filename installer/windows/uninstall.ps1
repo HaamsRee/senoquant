@@ -31,6 +31,64 @@ function Test-PathWithinDirectory {
     return $Path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+function Test-LocalDirectory {
+    param([string]$Path, [string]$Root)
+
+    if ($Path -eq $Root) {
+        return $true
+    }
+    if (-not (Test-LocalDirectory -Path ([IO.Path]::GetDirectoryName($Path)) -Root $Root)) {
+        return $false
+    }
+    $entry = [IO.DirectoryInfo]::new($Path)
+    return $entry.Exists -and -not ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)
+}
+
+function Remove-BundledPythonCaches {
+    param([string]$AppRoot)
+
+    $manifest = Get-Item -LiteralPath (Join-Path $AppRoot 'windows-python-cache-files.txt') `
+        -Force -ErrorAction SilentlyContinue
+    if (-not $manifest -or $manifest.PSIsContainer -or
+        ($manifest.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        return
+    }
+
+    $pythonRoot = Join-Path $AppRoot 'tools/python'
+    $cacheFiles = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $cacheDirectories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($relativePath in [IO.File]::ReadLines($manifest.FullName)) {
+        if ($relativePath -notmatch '^tools/python/\d+\.\d+\.\d+/Lib/') {
+            continue
+        }
+        $path = [IO.Path]::GetFullPath((Join-Path $AppRoot $relativePath))
+        $parent = [IO.Path]::GetDirectoryName($path)
+        if ((Test-PathWithinDirectory -Path $path -Directory $pythonRoot) -and
+            [IO.Path]::GetFileName($parent) -eq '__pycache__' -and [IO.Path]::GetExtension($path) -eq '.pyc') {
+            [void]$cacheFiles.Add($path)
+            [void]$cacheDirectories.Add($parent)
+        }
+    }
+
+    foreach ($path in $cacheDirectories) {
+        if (-not (Test-LocalDirectory -Path $path -Root $AppRoot)) {
+            continue
+        }
+        $directory = [IO.DirectoryInfo]::new($path)
+        foreach ($file in $directory.GetFiles('*.pyc')) {
+            if ($cacheFiles.Contains($file.FullName) -and -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                if ($file.IsReadOnly) {
+                    $file.IsReadOnly = $false
+                }
+                $file.Delete()
+            }
+        }
+        if ($directory.GetFileSystemInfos().Count -eq 0) {
+            $directory.Delete($false)
+        }
+    }
+}
+
 function Remove-ManagedDirectory {
     param([Parameter(Mandatory = $true)][string]$Path)
 
@@ -140,6 +198,8 @@ try {
             Remove-Item -LiteralPath $filePath -Force
         }
     }
+
+    Remove-BundledPythonCaches -AppRoot $appRoot
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1

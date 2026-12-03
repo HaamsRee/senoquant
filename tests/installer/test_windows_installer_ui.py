@@ -15,6 +15,7 @@ from uuid import uuid4
 
 WINDOWS_INSTALLER = Path(__file__).resolve().parents[2] / "installer" / "windows"
 ISCC = os.environ.get("SENOQUANT_ISCC") or shutil.which("ISCC.exe")
+CACHE_FILE = Path("tools/python/3.11.17/Lib/http/__pycache__/server.cpython-311.pyc")
 DETAILS_PROBE = r"""param([string]$AppDir)
 if ($env:SENOQUANT_TEST_DETAILS -ne '1') { return }
 
@@ -69,6 +70,8 @@ class TestWindowsInstallerUI(unittest.TestCase):
         shutil.copy2(WINDOWS_INSTALLER / "uninstall.ps1", cls.root / "cleanup.ps1")
         (cls.root / ".senoquant-managed-install").touch()
         (cls.root / "payload.txt").touch()
+        (cls.root / "server.py").touch()
+        (cls.root / "windows-python-cache-files.txt").write_text(CACHE_FILE.as_posix() + "\n", encoding="utf-8")
         script = cls.root / "ui-test.iss"
         script.write_text(
             f"""[Setup]
@@ -84,14 +87,31 @@ OutputDir=.
 OutputBaseFilename=ui-test
 WizardStyle=modern
 
+[Dirs]
+Name: "{{app}}"; Flags: uninsalwaysuninstall
+Name: "{{app}}\\tools"; Flags: uninsalwaysuninstall
+Name: "{{app}}\\tools\\python"; Flags: uninsalwaysuninstall
+Name: "{{app}}\\tools\\python\\3.11.17"; Flags: uninsalwaysuninstall
+Name: "{{app}}\\tools\\python\\3.11.17\\Lib"; Flags: uninsalwaysuninstall
+Name: "{{app}}\\tools\\python\\3.11.17\\Lib\\http"; Flags: uninsalwaysuninstall
+
 [Files]
 Source: "*.ps1"; DestDir: "{{app}}"
 Source: ".senoquant-managed-install"; DestDir: "{{app}}"
 Source: "payload.txt"; DestDir: "{{app}}"
+Source: "server.py"; DestDir: "{{app}}\\tools\\python\\3.11.17\\Lib\\http"
+Source: "windows-python-cache-files.txt"; DestDir: "{{app}}"
 
 [Code]
 #include "{WINDOWS_INSTALLER / 'progress_ui.iss'}"
 #include "{Path(__file__).with_name('check_details_clicks.iss').resolve()}"
+
+<event('CurUninstallStepChanged')>
+procedure SignalUninstallComplete(Step: TUninstallStep);
+begin
+  if Step = usDone then
+    SaveStringToFile(ExpandConstant('{{%TEMP}}\\uninstall-complete'), 'ok', False);
+end;
 """,
             encoding="utf-8",
         )
@@ -135,20 +155,38 @@ Source: "payload.txt"; DestDir: "{{app}}"
         )
 
     def remove_app(self) -> subprocess.CompletedProcess[str]:
-        return self.run_hidden(
+        result = self.run_hidden(
             [str(self.app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], env=self.env,
         )
+        if result.returncode == 0:
+            # The original Inno process exits before its temporary copy finishes deleting files.
+            receipt = self.logs / "uninstall-complete"
+            deadline = time.monotonic() + 10
+            while not receipt.exists():
+                self.assertLess(time.monotonic(), deadline, "The uninstaller's final phase did not finish")
+                time.sleep(0.05)
+        return result
 
     def operation_log(self, operation: str) -> str:
         (log,) = self.logs.glob(f"SenoQuant-{operation}-*.log")
         return log.read_text(encoding="utf-8-sig")
+
+    def create_python_cache(self) -> Path:
+        cache = self.app / CACHE_FILE
+        cache.parent.mkdir(parents=True)
+        cache.touch()
+        return cache
 
     def test_setup_and_removal_report_stages(self) -> None:
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Installing test dependencies", self.operation_log("setup"))
         self.assertTrue((self.app / "runtime" / "active").is_file())
-        (self.app / "user data.txt").touch()
+        cache = self.create_python_cache()
+        user_file = self.app / "user data.txt"
+        user_file.write_text("user data", encoding="utf-8")
+        user_cache = cache.with_name("custom.cpython-311.pyc")
+        user_cache.write_bytes(b"user cache")
 
         result = self.remove_app()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -158,7 +196,19 @@ Source: "payload.txt"; DestDir: "{{app}}"
         self.assertIn("Removing app files", log)
         self.assertFalse((self.app / "runtime").exists())
         self.assertFalse((self.app / "payload.txt").exists())
-        self.assertTrue((self.app / "user data.txt").is_file())
+        self.assertFalse(cache.exists())
+        self.assertEqual(user_file.read_text(encoding="utf-8"), "user data")
+        self.assertEqual(user_cache.read_bytes(), b"user cache")
+
+    def test_removal_deletes_install_folder_when_empty(self) -> None:
+        # A previous uninstall can leave cache files and their parent folders behind.
+        self.create_python_cache()
+        self.assertEqual(self.install().returncode, 0)
+
+        result = self.remove_app()
+
+        self.assertEqual(result.returncode, 0, self.operation_log("removal"))
+        self.assertFalse(self.app.exists())
 
     def test_setup_reports_the_worker_error(self) -> None:
         (self.app / "fail-setup").touch()

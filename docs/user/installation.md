@@ -64,7 +64,7 @@ If you see **SenoQuant setup incomplete**, select **Open log** to see what went 
 2. Open **Settings > Apps > Installed apps**, find **SenoQuant**, and select **Uninstall**.
 3. Watch progress in the uninstall window. Select **Show details** to see what is being removed.
 
-Uninstall removes SenoQuant and its downloaded models. It leaves images and analysis results saved outside the install folder in place.
+Uninstall removes SenoQuant and its downloaded models. It removes the install folder if it is empty. Images and analysis results you saved alongside the app or in other folders are kept.
 
 If you see **Removal incomplete**, select **Open log** for details. Close any SenoQuant windows that are still open, then try uninstalling again.
 

@@ -8,6 +8,7 @@
 #define AppExe "launch_senoquant.bat"
 #define SourceDir "..\\..\\dist\\windows-installer\\senoquant"
 #define AppIcon AddBackslash(SourceDir) + "senoquant_icon.ico"
+#define PythonUninstallDirsPath SourcePath + "\..\..\dist\windows-installer\windows-python-uninstall-dirs.iss"
 
 [Setup]
 AppId={{1e18d802-2989-4c2f-8df5-66ecb8679233}}
@@ -26,6 +27,10 @@ OutputBaseFilename=SenoQuant-Installer
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+
+[Dirs]
+Name: "{app}"; Flags: uninsalwaysuninstall
+#include PythonUninstallDirsPath
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

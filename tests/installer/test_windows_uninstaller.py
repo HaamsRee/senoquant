@@ -165,6 +165,31 @@ class TestWindowsUninstaller(unittest.TestCase):
             self.assertFalse(runtime.exists())
             self.assertEqual(data.read_text(encoding="utf-8"), "preserve me")
 
+    def test_preserves_files_behind_a_linked_bundled_python_cache(self) -> None:
+        if sys.platform != "win32" or not _powershell():
+            self.skipTest("Windows junctions are unavailable")
+
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            root = Path(temporary_dir)
+            app_dir = root / "SenoQuant"
+            cache_file = Path("tools/python/3.11.17/Lib/http/__pycache__/server.cpython-311.pyc")
+            linked_cache = app_dir / cache_file.parent
+            linked_cache.parent.mkdir(parents=True)
+            (app_dir / MANAGED_INSTALL_MARKER).touch()
+            (app_dir / "windows-python-cache-files.txt").write_text(cache_file.as_posix() + "\n", encoding="utf-8")
+            external = root / "external"
+            external.mkdir()
+            data = external / cache_file.name
+            data.write_bytes(b"preserve me")
+            command = "New-Item -ItemType Junction -Path $env:SQ_LINK -Target $env:SQ_TARGET | Out-Null"
+            subprocess.run([_powershell(), "-NoProfile", "-Command", command], check=True,
+                           env={**os.environ, "SQ_LINK": str(linked_cache), "SQ_TARGET": str(external)})
+
+            result = _run_uninstaller(app_dir)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(data.read_bytes(), b"preserve me")
+
     def test_installer_packages_and_invokes_cleanup(self) -> None:
         build_script = (WINDOWS_INSTALLER / "build_windows_installer.ps1").read_text(
             encoding="utf-8"
