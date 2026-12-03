@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1322,27 +1322,20 @@ native installers for Windows and macOS.</p>
 <li>The plugin exposes napari entry points via <code>src/senoquant/napari.yaml</code>.</li>
 </ul>
 <h2 id="native-installers">Native installers<a class="headerlink" href="#native-installers" title="Permanent link">&para;</a></h2>
-<p>SenoQuant provides native installers that bundle the application with all dependencies:</p>
+<p>The native installers bundle uv, the SenoQuant wheel, and hash-checked runtime dependency manifests.</p>
 <ul>
-<li><strong>Windows</strong>: Inno Setup-based <code>.exe</code> installer (see <a href="../installer/#windows-installer">Installers documentation</a>).</li>
-<li><strong>macOS</strong>: PKG installer targeting <code>~/Applications</code> (see <a href="../installer/#macos-installer">Installers documentation</a>).</li>
+<li><strong>Windows.</strong> The Inno Setup <code>.exe</code> includes pinned x64 Python and the Visual C++ runtime. Setup installs the Python dependencies and provisions OpenJDK 21. <a href="../installer/#windows-installer">Windows installer</a></li>
+<li><strong>macOS.</strong> The Apple Silicon <code>.pkg</code> installs the app in <code>~/Applications</code>. First launch provisions pinned Python, its dependencies, and OpenJDK 21. <a href="../installer/#macos-installer">macOS installer</a></li>
 </ul>
-<p>Both installers:</p>
-<ul>
-<li>Include a micromamba-based Python 3.11 environment.</li>
-<li>Install napari, PyTorch, and SenoQuant on first launch.</li>
-<li>Are built automatically via GitHub Actions and attached to releases.</li>
-</ul>
+<p>GitHub Actions builds and smoke-tests both installers before attaching them to releases.</p>
 <h2 id="stardist-extension">StarDist extension<a class="headerlink" href="#stardist-extension" title="Permanent link">&para;</a></h2>
 <p>Source for the compiled extension lives in <code>stardist_ext/</code>.
-The extension is published to PyPI as <code>senoquant-stardist-ext</code>.
-To build the wheel locally (for development or custom builds):</p>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>-U<span class="w"> </span>scikit-build-core
-pip<span class="w"> </span>wheel<span class="w"> </span>./stardist_ext<span class="w"> </span>-w<span class="w"> </span>./wheelhouse
+The extension publishes CPython 3.11 and 3.12 wheels on PyPI. The documented SenoQuant development and installer workflows use Python 3.11. <a href="https://pypi.org/project/senoquant-stardist-ext/0.1.4/#files">StarDist extension release files</a></p>
+<p>With a C/C++ compiler available, build the extension from the repository root and install the wheel into the development environment. In the install command, replace <code>WHEEL_FILENAME</code> with the generated filename.</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>build<span class="w"> </span>--wheel<span class="w"> </span>--out-dir<span class="w"> </span>wheelhouse<span class="w"> </span>./stardist_ext
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--python<span class="w"> </span>.venv<span class="w"> </span>./wheelhouse/WHEEL_FILENAME
 </code></pre></div>
-<p>Install the generated wheel:</p>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>./wheelhouse/senoquant_stardist_ext-*.whl
-</code></pre></div>
+<p>Use <code>uv run --no-sync</code> to test the local wheel in <code>.venv</code>.</p>
 <p>The main package depends on <code>senoquant-stardist-ext</code>, so distribution
 pipelines should ensure wheels are built for target platforms and uploaded
 to PyPI.</p>

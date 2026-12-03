@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2069,23 +2069,22 @@ bash<span class="w"> </span>scripts/development/setup_macos.sh
 <span class="c1"># Linux</span>
 bash<span class="w"> </span>scripts/development/setup_linux.sh
 </code></pre></div>
-<p>The scripts install Python 3.11, Java support, napari, test dependencies, and SenoQuant in editable mode. See the <a href="../installation/#automated-development-setup">development installation guide</a> for prerequisites, custom environment names, and Windows ARM64 behavior.</p>
+<p>The scripts sync the locked uv environment, install SenoQuant in editable mode, and provision OpenJDK 21. See the <a href="../installation/#automated-development-setup">development installation guide</a> for platform support and Windows ARM64 behavior.</p>
 <h3 id="verify-installation">Verify installation<a class="headerlink" href="#verify-installation" title="Permanent link">&para;</a></h3>
-<p>Launch napari and open the plugin from the <code>Plugins</code> menu.</p>
-<div class="highlight"><pre><span></span><code>napari
+<p>Launch napari with the plugin enabled.</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>scripts/development/runtime/launch_napari.py<span class="w"> </span>--with<span class="w"> </span>senoquant
 </code></pre></div>
-<p>Select <code>Plugins</code> -&gt; <code>SenoQuant</code> to verify the plugin loads correctly.</p>
+<p>Verify that the SenoQuant dock widget opens.</p>
 <h2 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">&para;</a></h2>
 <h3 id="running-tests">Running tests<a class="headerlink" href="#running-tests" title="Permanent link">&para;</a></h3>
 <p>The project uses <code>pytest</code> with an 80% coverage requirement.</p>
-<div class="highlight"><pre><span></span><code>conda<span class="w"> </span>activate<span class="w"> </span>senoquant-dev
-pytest
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>-q
 </code></pre></div>
 <h3 id="test-configuration">Test configuration<a class="headerlink" href="#test-configuration" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Config file</strong>: <code>pytest.ini</code> specifies coverage thresholds and test discovery.</li>
 <li><strong>Fixtures</strong>: <code>tests/conftest.py</code> provides stubs for headless GUI dependencies (DummySignal and mock napari layers).</li>
-<li><strong>Coverage</strong>: Tests require &gt;=80% line coverage to pass.</li>
+<li><strong>Coverage</strong>: Tests require at least 80% line coverage for the sources included by <code>.coveragerc</code>.</li>
 </ul>
 <h3 id="writing-tests">Writing tests<a class="headerlink" href="#writing-tests" title="Permanent link">&para;</a></h3>
 <p>When adding new functionality:</p>
@@ -2098,8 +2097,8 @@ pytest
 <p>Example test structure:</p>
 <div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">test_new_feature</span><span class="p">(</span><span class="n">tmp_path</span><span class="p">):</span>
     <span class="c1"># Arrange.</span>
-    <span class="n">test_file</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">"test.tif"</span>
-    <span class="n">test_file</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">"fake data"</span><span class="p">)</span>
+    <span class="n">test_file</span> <span class="o">=</span> <span class="n">tmp_path</span> <span class="o">/</span> <span class="s2">&quot;test.tif&quot;</span>
+    <span class="n">test_file</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s2">&quot;fake data&quot;</span><span class="p">)</span>
 
     <span class="c1"># Act.</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">my_function</span><span class="p">(</span><span class="n">test_file</span><span class="p">)</span>
@@ -2112,45 +2111,42 @@ pytest
 <ul>
 <li>Qt dependencies are stubbed in <code>conftest.py</code>.</li>
 <li>Avoid importing GUI modules at top level in test files.</li>
-<li>Use <code>pytest-qt</code> for Qt-specific testing when needed.</li>
+<li>Use the existing Qt stubs and widget smoke tests for headless UI wiring checks.</li>
 </ul>
 <h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">&para;</a></h2>
 <h3 id="building-documentation-locally">Building documentation locally<a class="headerlink" href="#building-documentation-locally" title="Permanent link">&para;</a></h3>
-<p>Install documentation dependencies.</p>
-<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>docs/requirements.txt
-</code></pre></div>
 <p>Serve documentation locally for live preview.</p>
-<div class="highlight"><pre><span></span><code>mkdocs<span class="w"> </span>serve
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>--group<span class="w"> </span>docs<span class="w"> </span>mkdocs<span class="w"> </span>serve
 </code></pre></div>
 <p>Visit <code>http://127.0.0.1:8000</code> to view the docs.</p>
 <p>Build the static site.</p>
-<div class="highlight"><pre><span></span><code>mkdocs<span class="w"> </span>build
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>--group<span class="w"> </span>docs<span class="w"> </span>mkdocs<span class="w"> </span>build
 </code></pre></div>
 <p>Build strictly before publishing changes.</p>
-<div class="highlight"><pre><span></span><code>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--locked<span class="w"> </span>--group<span class="w"> </span>docs<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
 </code></pre></div>
 <h3 id="versioned-documentation">Versioned documentation<a class="headerlink" href="#versioned-documentation" title="Permanent link">&para;</a></h3>
 <p>Published documentation is versioned with <code>mike</code>.</p>
 <ul>
 <li>Pushes to <code>main</code> or <code>master</code> publish the <code>dev</code> documentation version.</li>
-<li>Published GitHub releases publish the release tag as an immutable docs version, strip the <code>senoquant-v</code> prefix from the tag name, update the <code>latest</code> alias, and make <code>latest</code> the default route for <code>https://haamsree.github.io/senoquant/</code>.</li>
+<li>Published GitHub releases deploy a named docs version, update the <code>latest</code> alias, and make <code>latest</code> the default route. The workflow strips the <code>senoquant-v</code> prefix from application release tags.</li>
 <li>The version selector shows <code>dev</code> above ordinary release versions. The newest release is marked with the <code>latest</code> alias in the selector.</li>
 <li>Manual runs of the Docs workflow can backfill a version or move aliases through the workflow inputs.</li>
 </ul>
-<p>Use <code>mike serve</code> when you need to preview the version selector locally.
+<p>Use <code>uv run --locked --group docs mike serve</code> to preview the version selector locally.
 Do not use <code>mkdocs gh-deploy</code>; it bypasses the version manifest and aliases managed by <code>mike</code>.</p>
 <h3 id="documentation-structure">Documentation structure<a class="headerlink" href="#documentation-structure" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>User guide</strong> (<code>docs/user/</code>): End-user documentation for each plugin tab.</li>
 <li><strong>Developer guide</strong> (<code>docs/developer/</code>): Architecture, models, features, and contribution details.</li>
-<li><strong>API reference</strong> (<code>docs/api/</code>): Auto-generated via mkdocstrings (do not edit manually).</li>
+<li><strong>API reference</strong> (<code>docs/api/</code>): The checked-in index selects the objects that mkdocstrings renders from source docstrings.</li>
 </ul>
 <h3 id="writing-documentation">Writing documentation<a class="headerlink" href="#writing-documentation" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Use <strong>Markdown</strong> with Material for MkDocs extensions.</li>
 <li>Include <strong>code examples</strong> with proper syntax highlighting.</li>
 <li>Add <strong>screenshots</strong> to <code>docs/assets/</code> for UI documentation.</li>
-<li>Reference specific line numbers when linking to code, for example: <code>[file.py](file.py#L10)</code>.</li>
+<li>Use repository-relative paths in code spans, or link to a GitHub source URL when citing a specific line.</li>
 </ul>
 <h2 id="code-conventions">Code conventions<a class="headerlink" href="#code-conventions" title="Permanent link">&para;</a></h2>
 <h3 id="style-guidelines">Style guidelines<a class="headerlink" href="#style-guidelines" title="Permanent link">&para;</a></h3>
@@ -2179,8 +2175,7 @@ Do not use <code>mkdocs gh-deploy</code>; it bypasses the version manifest and a
 <h2 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 <h3 id="core-dependencies">Core dependencies<a class="headerlink" href="#core-dependencies" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>napari</strong>: Not pinned in <code>pyproject.toml</code>; install separately.</li>
-<li><strong>Qt</strong>: Via QtPy (supports PyQt5, PyQt6, PySide2, and PySide6).</li>
+<li><strong>napari and Qt</strong>: The locked development environment and the native installers use napari with PyQt6. The package's <code>all</code> extra also installs napari.</li>
 <li><strong>BioIO</strong>: Format-agnostic image reader with 50+ plugins.</li>
 <li><strong>ONNX Runtime</strong>: For StarDist model inference.</li>
 </ul>
@@ -2232,7 +2227,7 @@ Do not use <code>mkdocs gh-deploy</code>; it bypasses the version manifest and a
 <h2 id="submitting-changes">Submitting changes<a class="headerlink" href="#submitting-changes" title="Permanent link">&para;</a></h2>
 <h3 id="pull-request-checklist">Pull request checklist<a class="headerlink" href="#pull-request-checklist" title="Permanent link">&para;</a></h3>
 <ul>
-<li>[ ] Tests pass locally (<code>pytest</code>).</li>
+<li>[ ] Tests pass locally (<code>uv run --locked python -m pytest -q</code>).</li>
 <li>[ ] Code follows style conventions.</li>
 <li>[ ] New features have test coverage.</li>
 <li>[ ] Documentation is updated (user docs, docstrings, and developer guides).</li>
@@ -2248,7 +2243,7 @@ Do not use <code>mkdocs gh-deploy</code>; it bypasses the version manifest and a
 </code></pre></div>
 <h2 id="common-pitfalls">Common pitfalls<a class="headerlink" href="#common-pitfalls" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Protobuf version conflicts</strong>: Reinstall protobuf after TensorFlow when doing ONNX conversion.</li>
+<li><strong>Converter dependency conflicts</strong>: Use the separate environment in the <a href="../stardist-onnx/">StarDist ONNX guide</a>.</li>
 <li><strong>Headless testing</strong>: <code>conftest.py</code> stubs handle missing Qt/napari; avoid top-level GUI imports in test files.</li>
 <li><strong>Model not discovered</strong>:</li>
 <li>Segmentation/Spots: check folder naming and confirm <code>details.json</code> exists.</li>

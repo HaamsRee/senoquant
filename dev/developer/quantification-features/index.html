@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1097,15 +1097,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-export-patterns-consolidated-reference-columns" class="md-nav__link">
+  <a href="#built-in-export-patterns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Built-in export patterns (consolidated reference columns)
+        Built-in export patterns
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Built-in export patterns (consolidated reference columns)">
+    <nav class="md-nav" aria-label="Built-in export patterns">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1489,15 +1489,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#built-in-export-patterns-consolidated-reference-columns" class="md-nav__link">
+  <a href="#built-in-export-patterns" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Built-in export patterns (consolidated reference columns)
+        Built-in export patterns
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Built-in export patterns (consolidated reference columns)">
+    <nav class="md-nav" aria-label="Built-in export patterns">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -1616,7 +1616,7 @@ indirectly).</p>
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MyFeature</span><span class="p">(</span><span class="n">SenoQuantFeature</span><span class="p">):</span>
-    <span class="n">feature_type</span> <span class="o">=</span> <span class="s2">"My feature"</span>
+    <span class="n">feature_type</span> <span class="o">=</span> <span class="s2">&quot;My feature&quot;</span>
     <span class="n">order</span> <span class="o">=</span> <span class="mi">30</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1635,9 +1635,9 @@ indirectly).</p>
 <p>Update <code>FEATURE_DATA_FACTORY</code> in
 <code>src/senoquant/tabs/quantification/features/__init__.py</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="n">FEATURE_DATA_FACTORY</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"Markers"</span><span class="p">:</span> <span class="n">MarkerFeatureData</span><span class="p">,</span>
-    <span class="s2">"Spots"</span><span class="p">:</span> <span class="n">SpotsFeatureData</span><span class="p">,</span>
-    <span class="s2">"My feature"</span><span class="p">:</span> <span class="n">MyFeatureData</span><span class="p">,</span>
+    <span class="s2">&quot;Markers&quot;</span><span class="p">:</span> <span class="n">MarkerFeatureData</span><span class="p">,</span>
+    <span class="s2">&quot;Spots&quot;</span><span class="p">:</span> <span class="n">SpotsFeatureData</span><span class="p">,</span>
+    <span class="s2">&quot;My feature&quot;</span><span class="p">:</span> <span class="n">MyFeatureData</span><span class="p">,</span>
 <span class="p">}</span>
 </code></pre></div>
 <p>Without this, switching to your feature type creates a generic <code>FeatureData</code>
@@ -1658,10 +1658,9 @@ reload without your feature settings.</p>
 <li>Export behavior: add tests under <code>tests/senoquant/tabs/quantification/features/</code>.</li>
 <li>Batch settings-bundle round-trip: <code>tests/senoquant/tabs/batch/test_config.py</code>.</li>
 </ul>
-<h2 id="built-in-export-patterns-consolidated-reference-columns">Built-in export patterns (consolidated reference columns)<a class="headerlink" href="#built-in-export-patterns-consolidated-reference-columns" title="Permanent link">&para;</a></h2>
-<p>This section replaces the old standalone marker cross-reference document.</p>
+<h2 id="built-in-export-patterns">Built-in export patterns<a class="headerlink" href="#built-in-export-patterns" title="Permanent link">&para;</a></h2>
 <h3 id="markers-export">Markers export<a class="headerlink" href="#markers-export" title="Permanent link">&para;</a></h3>
-<p><code>src/senoquant/tabs/quantification/features/marker/export.py</code> currently writes:</p>
+<p><code>src/senoquant/tabs/quantification/features/marker/export.py</code> writes:</p>
 <ul>
 <li>One table per selected segmentation: <code>&lt;segmentation&gt;.csv|xlsx</code>.</li>
 <li>Marker feature postprocessing may also add <code>merged_wide.csv|xlsx</code> when
@@ -1681,8 +1680,7 @@ reload without your feature settings.</p>
 <li><code>overlaps_with</code> (cross-segmentation overlap ids, <code>segmentation_token_label_id;...</code>).</li>
 </ul>
 <h3 id="spots-export">Spots export<a class="headerlink" href="#spots-export" title="Permanent link">&para;</a></h3>
-<p><code>src/senoquant/tabs/quantification/features/spots/export.py</code> currently writes,
-depending on segmentation availability:</p>
+<p><code>src/senoquant/tabs/quantification/features/spots/export.py</code> chooses its tables based on whether the feature includes a valid segmentation:</p>
 <ul>
 <li>With one or more valid segmentations:</li>
 <li><code>&lt;segmentation&gt;_cells.csv|xlsx</code>.</li>

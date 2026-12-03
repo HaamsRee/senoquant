@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1561,14 +1561,14 @@
 <h3 id="input-section">Input section<a class="headerlink" href="#input-section" title="Permanent link">&para;</a></h3>
 <p><strong>Controls:</strong></p>
 <ul>
-<li><strong>Input folder</strong> (browse field): Folder containing quantification tables (<code>.csv</code>, <code>.xlsx</code>, <code>.xls</code>).</li>
-<li><strong>Extensions</strong> (text field): File extensions to search for in the input folder.</li>
+<li><strong>Input folder</strong> (browse field) selects a folder containing quantification tables. The installed environment reads <code>.csv</code> and <code>.xlsx</code>. Reading <code>.xls</code> requires <code>xlrd</code>.</li>
 </ul>
 <p><strong>Behavior notes:</strong></p>
 <ul>
-<li>SenoQuant reads the first matching table to discover marker columns.</li>
-<li>Marker columns are detected from headers ending with <code>_mean_intensity</code>.</li>
-<li>If a JSON file is present, threshold values are auto-loaded when possible.</li>
+<li>If the folder contains multiple result tables, SenoQuant asks you to choose one for marker discovery. Plot handlers independently pick a table from the folder. Use a folder with one result table so the markers and plots come from the same data.</li>
+<li>Marker names are taken from the part of a column name before <code>_mean_intensity</code>.</li>
+<li>Marker discovery and plotting use a fixed list of file extensions. The <strong>Extensions</strong> field has no effect.</li>
+<li>SenoQuant looks for a thresholds JSON in the input folder and loads matching threshold values when available.</li>
 </ul>
 <h3 id="marker-selection-and-thresholding-section">Marker selection and thresholding section<a class="headerlink" href="#marker-selection-and-thresholding-section" title="Permanent link">&para;</a></h3>
 <p><strong>Controls:</strong></p>

@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1752,20 +1752,18 @@
 <ul>
 <li>napari installed with SenoQuant.</li>
 <li>System meets the <a href="../installation/#system-requirements">installation requirements</a>.</li>
-<li>Multi-channel microscopy image (supported formats: <code>.tif</code>, <code>.czi</code>, <code>.lif</code>, <code>.nd2</code>, <code>.zarr</code>, etc.).</li>
+<li>Multi-channel microscopy image in a <a href="../data/#supported-file-formats">supported file format</a>, such as <code>.ome.tiff</code>, <code>.czi</code>, <code>.lif</code>, or <code>.nd2</code>.</li>
 <li>Channels containing: Nuclei, IF markers, and/or spots.</li>
 </ul>
 <h2 id="basic-workflow">Basic workflow<a class="headerlink" href="#basic-workflow" title="Permanent link">&para;</a></h2>
 <h3 id="1-launch-napari-and-load-image">1. Launch napari and load image<a class="headerlink" href="#1-launch-napari-and-load-image" title="Permanent link">&para;</a></h3>
-<p><strong>If you used the Installer:</strong></p>
+<p><strong>If you used a native installer</strong></p>
 <ul>
-<li>Launch <strong>SenoQuant</strong> from the Start Menu or the desktop icon.</li>
+<li>On Windows, launch <strong>SenoQuant</strong> from the Start Menu or the desktop shortcut.</li>
+<li>On macOS, open <strong>SenoQuant</strong> from Applications or Spotlight.</li>
 </ul>
-<p><strong>Manual installs (conda/uv):</strong></p>
-<p>In your terminal, activate the conda environment where SenoQuant is installed and start napari:</p>
-<div class="highlight"><pre><span></span><code>conda<span class="w"> </span>activate<span class="w"> </span>senoquant
-napari<span class="w"> </span>--with<span class="w"> </span>senoquant
-</code></pre></div>
+<p><strong>If you installed with uv</strong></p>
+<p>Use the <a href="../../developer/installation/#launch-a-published-release">manual launch command</a> for a PyPI release or the <a href="../../developer/installation/#automated-development-setup">development launcher</a> for a source checkout.</p>
 <p><strong>Load your image:</strong></p>
 <ul>
 <li>
@@ -1841,11 +1839,10 @@ napari<span class="w"> </span>--with<span class="w"> </span>senoquant
 </ol>
 <p><strong>Output:</strong> A labels layer named <code>&lt;channel&gt;_&lt;detector&gt;_spot_labels</code>.</p>
 <h3 id="6-optional-run-a-prediction-model">6. (Optional) Run a prediction model<a class="headerlink" href="#6-optional-run-a-prediction-model" title="Permanent link">&para;</a></h3>
-<p>Use this tab for computer-vision models that predict senescence-associated
-feature layers.</p>
+<p>The bundled demo illustrates the prediction interface by multiplying image intensities.</p>
 <ol>
 <li>Switch to the <strong>Prediction</strong> tab.</li>
-<li>Select <strong>Select model</strong>: <code>demo_model</code> (current placeholder).</li>
+<li>Choose <code>demo_model</code> in <strong>Select model</strong>.</li>
 <li>In <strong>Model interface</strong>:<ul>
 <li>Select <strong>Image layer</strong>.</li>
 <li>Set <strong>Multiplier</strong>.</li>
@@ -1853,7 +1850,7 @@ feature layers.</p>
 </li>
 <li>Click <strong>Run</strong>.</li>
 </ol>
-<p><strong>Output:</strong> A new image layer named <code>&lt;image layer&gt;_demo_model</code>.</p>
+<p><strong>Output:</strong> A new image layer named <code>&lt;image layer&gt;_demo_model</code>, containing the scaled intensities.</p>
 <h3 id="7-configure-quantification-features">7. Configure quantification features<a class="headerlink" href="#7-configure-quantification-features" title="Permanent link">&para;</a></h3>
 <p>The quantification tab organizes exports by <strong>Features</strong>. A feature defines <em>what</em> to quantify and <em>how</em>. In the current version, two feature types are supported: <strong>Markers</strong> and <strong>Spots</strong>. This is based on common data types in senescence research:</p>
 <ul>

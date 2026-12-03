@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1365,8 +1365,11 @@
 <li><code>stardist_ext/</code>: compiled StarDist extension source/package.</li>
 <li><code>_vendor/ufish/</code>: vendored U-FISH code used by spot detection support.</li>
 <li><code>installer/</code>: installer build assets and scripts.</li>
-<li><code>scripts/development/</code>: conda-based editable development setup scripts for Windows, macOS, and Linux.</li>
-<li><code>res/</code>: extra resources used by packaging/install flows.</li>
+<li><code>scripts/development/</code>: uv-based editable development setup scripts for Windows, macOS, and Linux.</li>
+<li><code>scripts/development/runtime/</code>: shared JDK setup and napari launcher.</li>
+<li><code>scripts/development/scientific_baseline/</code>: reference capture and comparison for scientific outputs.</li>
+<li><code>model_benchmarking/</code>: segmentation benchmark scripts and notebooks.</li>
+<li><code>.github/workflows/</code>: test, docs, installer, and PyPI workflows.</li>
 </ul>
 <h2 id="package-entry-points-srcsenoquant">Package entry points (<code>src/senoquant</code>)<a class="headerlink" href="#package-entry-points-srcsenoquant" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1392,7 +1395,7 @@
 <li><code>spots/models/</code>: built-in detectors (<code>rmp</code>, <code>ufish</code>) plus shared detector base classes.</li>
 <li><code>prediction/</code>: prediction tab UI/backend and prediction model orchestration.</li>
 <li><code>prediction/models/</code>: built-in placeholder model (<code>demo_model</code>) and shared prediction model base class.</li>
-<li><code>sennet_portal/</code>: SenNet dataset discovery/download UI/backend.</li>
+<li><code>sennet_portal/</code>: SenNet dataset discovery and download UI/backend, with helpers in <code>_frontend/</code> and <code>_backend/</code>.</li>
 <li><code>quantification/</code>: quantification tab UI/backend.</li>
 <li><code>quantification/features/</code>: feature system (<code>Markers</code>, <code>Spots</code>) with per-feature config/UI/export modules.</li>
 <li><code>visualization/</code>: visualization tab UI/backend.</li>
@@ -1408,6 +1411,7 @@
 <li><code>models/&lt;name&gt;/model.py</code>: runtime implementation class (segmentation, spots, prediction).</li>
 <li>Prediction models do not require <code>details.json</code>; model UI is defined directly in code.</li>
 </ul>
+<p>Installer tests and their scientific reference live in <code>tests/installer/</code>. The development scientific reference lives in <code>tests/development/</code>.</p>
 <h2 id="test-layout-highlights-testssenoquant">Test layout highlights (<code>tests/senoquant</code>)<a class="headerlink" href="#test-layout-highlights-testssenoquant" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>tabs/test_ui_smoke.py</code>: tab/widget smoke tests.</li>

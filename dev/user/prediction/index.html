@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -610,10 +610,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#current-placeholder-model-demo_model" class="md-nav__link">
+  <a href="#example-model-demo_model" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Current placeholder model: demo_model
+        Example model demo_model
       
     </span>
   </a>
@@ -1284,10 +1284,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#current-placeholder-model-demo_model" class="md-nav__link">
+  <a href="#example-model-demo_model" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Current placeholder model: demo_model
+        Example model demo_model
       
     </span>
   </a>
@@ -1339,7 +1339,7 @@ senescence-associated feature prediction.</p>
 <p>Use this tab to run models that produce prediction layers in napari
 (for example, per-pixel score maps or model-derived feature images).</p>
 <p>The Prediction tab is designed to be developer-friendly. It's model-agnostic, modular, and flexible, allowing each model to define its own user interface and input selection method. This enables support for a wide range of prediction tasks and model architectures without being constrained by a fixed set of input controls.</p>
-<p>Currently, the Prediction tab includes a <code>demo_model</code> placeholder to illustrate the model interface and output structure. If you're interested in contributing a new prediction model, see the <a href="../../developer/prediction/">developer guide</a> for implementation details.</p>
+<p>The bundled <code>demo_model</code> scales image intensities to illustrate the model interface and output structure. For details on adding a prediction model, see the <a href="../../developer/prediction/">developer guide</a>.</p>
 <h2 id="interface-overview">Interface overview<a class="headerlink" href="#interface-overview" title="Permanent link">&para;</a></h2>
 <p>The tab has three parts:</p>
 <ul>
@@ -1355,7 +1355,7 @@ controls. Each model widget decides how inputs are selected from the viewer.</p>
 <ul>
 <li><code>src/senoquant/tabs/prediction/frontend.py</code></li>
 </ul>
-<h2 id="current-placeholder-model-demo_model">Current placeholder model: <code>demo_model</code><a class="headerlink" href="#current-placeholder-model-demo_model" title="Permanent link">&para;</a></h2>
+<h2 id="example-model-demo_model">Example model <code>demo_model</code><a class="headerlink" href="#example-model-demo_model" title="Permanent link">&para;</a></h2>
 <p><code>demo_model</code> is a minimal example implementation in:</p>
 <ul>
 <li><code>src/senoquant/tabs/prediction/models/demo_model/model.py</code></li>

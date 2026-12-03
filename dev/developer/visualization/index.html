@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1053,10 +1053,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#current-built-in-handlers" class="md-nav__link">
+  <a href="#built-in-handlers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Current built-in handlers
+        Built-in handlers
       
     </span>
   </a>
@@ -1339,10 +1339,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#current-built-in-handlers" class="md-nav__link">
+  <a href="#built-in-handlers" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Current built-in handlers
+        Built-in handlers
       
     </span>
   </a>
@@ -1444,7 +1444,7 @@
 <ol>
 <li><code>VisualizationTab._process_plots()</code> validates selected-marker thresholds, then gathers markers/thresholds.</li>
 <li>It calls <code>VisualizationBackend.process(..., save=False, cleanup=False)</code> if validation passes.</li>
-<li>Backend calls each handler's <code>plot(temp_dir, input_path, export_format, markers, thresholds)</code>.</li>
+<li>Backend passes the input directory to each handler's <code>plot(temp_dir, input_path, export_format, markers, thresholds)</code>. The file chosen in the marker discovery dialog supplies column names only. Handlers pick their own input table from the directory.</li>
 <li>Returned paths are stored in <code>VisualizationResult.plot_outputs</code>.</li>
 <li>Frontend renders preview files from those output paths.</li>
 </ol>
@@ -1455,7 +1455,7 @@
 <li>Output paths in <code>PlotExportResult.outputs</code> are updated to final destinations.</li>
 <li>If no routed files exist and save triggers a rerun, threshold validation is applied before rerunning.</li>
 </ol>
-<h2 id="current-built-in-handlers">Current built-in handlers<a class="headerlink" href="#current-built-in-handlers" title="Permanent link">&para;</a></h2>
+<h2 id="built-in-handlers">Built-in handlers<a class="headerlink" href="#built-in-handlers" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>Spatial Plot</code> (<code>spatialplot.py</code>): categorical marker assignment using thresholded first-match precedence.</li>
 <li><code>UMAP</code> (<code>umap.py</code>): UMAP embedding from marker intensity features (threshold clipping supported).</li>
@@ -1507,7 +1507,7 @@
 
 
 <span class="k">class</span><span class="w"> </span><span class="nc">MyPlot</span><span class="p">(</span><span class="n">SenoQuantPlot</span><span class="p">):</span>
-    <span class="n">plot_type</span> <span class="o">=</span> <span class="s2">"My Plot"</span>
+    <span class="n">plot_type</span> <span class="o">=</span> <span class="s2">&quot;My Plot&quot;</span>
     <span class="n">order</span> <span class="o">=</span> <span class="mi">30</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -1521,12 +1521,12 @@
         <span class="n">markers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">thresholds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-        <span class="n">output_file</span> <span class="o">=</span> <span class="n">temp_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"my_plot.</span><span class="si">{</span><span class="n">export_format</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">output_file</span> <span class="o">=</span> <span class="n">temp_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;my_plot.</span><span class="si">{</span><span class="n">export_format</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="c1"># write output_file</span>
         <span class="k">return</span> <span class="p">[</span><span class="n">output_file</span><span class="p">]</span>
 </code></pre></div>
 <h2 id="dependency-notes">Dependency notes<a class="headerlink" href="#dependency-notes" title="Permanent link">&para;</a></h2>
-<p>Dependency loading is currently mixed:</p>
+<p>Dependencies may be loaded during plot discovery or when a handler runs:</p>
 <ul>
 <li><code>SpatialPlot</code> and <code>DoubleExpressionPlot</code> import <code>pandas</code>/<code>matplotlib</code>
   inside <code>plot()</code>.</li>

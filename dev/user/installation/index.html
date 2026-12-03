@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -482,10 +482,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#runtime-notes" class="md-nav__link">
+  <a href="#python-and-graphics" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runtime notes
+        Python and graphics
       
     </span>
   </a>
@@ -533,6 +533,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-installation-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If installation fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#uninstall-on-windows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -559,27 +581,16 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#linux" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Linux
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-installation-condapipuv" class="md-nav__link">
+  <a href="#manual-installation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual installation (conda/pip/uv)
+        Manual installation
       
     </span>
   </a>
@@ -1380,10 +1391,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#runtime-notes" class="md-nav__link">
+  <a href="#python-and-graphics" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Runtime notes
+        Python and graphics
       
     </span>
   </a>
@@ -1431,6 +1442,28 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#if-installation-fails" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If installation fails
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#uninstall-on-windows" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1457,27 +1490,16 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#linux" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Linux
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-installation-condapipuv" class="md-nav__link">
+  <a href="#manual-installation" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual installation (conda/pip/uv)
+        Manual installation
       
     </span>
   </a>
@@ -1508,20 +1530,20 @@
 <ul>
 <li>A 64-bit operating system.</li>
 <li>A stable internet connection for first-time setup and model downloads.</li>
-<li>Enough free disk space for the Python environment, dependencies, and cached models (several GB).</li>
+<li>Several GB of free disk space for SenoQuant and its downloaded models.</li>
 </ul>
 <h3 id="platform-support">Platform support<a class="headerlink" href="#platform-support" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Windows installer</strong>: x64 Windows, plus Windows ARM64 through x64 emulation on Windows 11 24H2 or later.</li>
+<li><strong>Windows installer</strong> supports x64 Windows. On PCs with an ARM processor, use Windows 11 24H2 or later.</li>
 <li><strong>macOS installer</strong>: Apple Silicon Macs running macOS 14 or later, using native <code>arm64</code>. Intel Macs and Rosetta are unsupported.</li>
-<li><strong>Linux</strong>: Installer support is under construction.</li>
+<li><strong>Linux x86_64</strong>: Use the <a href="#manual-installation">manual uv installation</a>.</li>
 </ul>
-<h3 id="runtime-notes">Runtime notes<a class="headerlink" href="#runtime-notes" title="Permanent link">&para;</a></h3>
+<h3 id="python-and-graphics">Python and graphics<a class="headerlink" href="#python-and-graphics" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>Manual installs</strong> require Python 3.11.</li>
 <li><strong>Windows</strong> can use GPU acceleration when a compatible PyTorch/CUDA setup is available.</li>
-<li><strong>Windows ARM64</strong> uses CPU inference through the emulated x64 runtime; CUDA and NPU acceleration are not enabled.</li>
-<li><strong>Apple Silicon Macs</strong> can use MPS acceleration.</li>
+<li><strong>Windows PCs with ARM processors</strong> use the CPU for analysis.</li>
+<li><strong>Apple Silicon</strong> acceleration depends on the model. For example, Cellpose can use MPS when available.</li>
 </ul>
 <h3 id="recommended-hardware">Recommended hardware<a class="headerlink" href="#recommended-hardware" title="Permanent link">&para;</a></h3>
 <p>These are practical recommendations for smooth use. They are not strict hard limits.</p>
@@ -1544,22 +1566,23 @@
 </ul>
 <h2 id="installer-recommended">Installer (recommended)<a class="headerlink" href="#installer-recommended" title="Permanent link">&para;</a></h2>
 <h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
-<p>The <strong>Windows installer</strong> is the easiest and most reliable way to install SenoQuant on Windows.</p>
+<h4 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h4>
 <ol>
-<li>Download the <strong>Windows installer</strong> (<code>.exe</code>) from the <a href="https://github.com/HaamsRee/senoquant/releases">latest GitHub Release</a>.</li>
-<li>Run the installer and choose an install location (user profile locations like LocalAppData are recommended).</li>
-<li>After installation completes, launch <strong>SenoQuant</strong> from the Start Menu or the desktop icon.</li>
+<li>Download <strong>SenoQuant-Installer.exe</strong> from the <a href="https://github.com/HaamsRee/senoquant/releases">latest GitHub release</a>.</li>
+<li>Open the installer and follow the prompts.</li>
+<li>Watch progress in the installer window. Select <strong>Show details</strong> to see what setup is doing.</li>
+<li>When setup succeeds, select <strong>Launch SenoQuant</strong>. To open it later, use the Start menu or double-click the SenoQuant desktop icon if you chose <strong>Create a desktop icon</strong> during setup.</li>
 </ol>
-<blockquote>
-<p><strong>Note:</strong> The installer sets up a dedicated conda environment and installs GPU-enabled PyTorch where available. This avoids the common issue where <code>pip</code> installs CPU-only PyTorch on Windows.</p>
-</blockquote>
-<p>On Windows ARM64, the same installer detects the host architecture and installs an x64 CPU runtime. Windows 11 runs this environment through x64 emulation. Windows 11 24H2 (build 26100) or later is required; native ARM64, CUDA, and NPU execution are not currently supported.</p>
-<blockquote>
-<p>The first launch of napari and the SenoQuant plugin will be slower as napari initializes. The first use of a model may also download several gigabytes from Hugging Face. The installer keeps these models in its managed environment. Subsequent uses are faster, while application upgrades clear the environment and download the models again when first used.</p>
-</blockquote>
+<h4 id="if-installation-fails">If installation fails<a class="headerlink" href="#if-installation-fails" title="Permanent link">&para;</a></h4>
+<p>If you see <strong>SenoQuant setup incomplete</strong>, select <strong>Open log</strong> to see what went wrong. Check your internet connection and free disk space, then run the installer again. If it fails again, include the log when you <a href="https://github.com/HaamsRee/senoquant/issues">report the issue</a>.</p>
 <h4 id="uninstall-on-windows">Uninstall on Windows<a class="headerlink" href="#uninstall-on-windows" title="Permanent link">&para;</a></h4>
-<p>Close SenoQuant, then open <strong>Settings &gt; Apps &gt; Installed apps</strong>, find <strong>SenoQuant</strong>, and select <strong>Uninstall</strong>. The uninstaller removes the installer-managed Python environment, its dependencies and runtime-local models, the version marker, and the installation log.</p>
-<p>The uninstaller does not remove datasets, analysis exports, settings stored outside the install directory, or caches shared with other applications. If SenoQuant's managed Python process is still running, uninstall stops and asks you to close it first.</p>
+<ol>
+<li>Close SenoQuant.</li>
+<li>Open <strong>Settings &gt; Apps &gt; Installed apps</strong>, find <strong>SenoQuant</strong>, and select <strong>Uninstall</strong>.</li>
+<li>Watch progress in the uninstall window. Select <strong>Show details</strong> to see what is being removed.</li>
+</ol>
+<p>Uninstall removes SenoQuant and its downloaded models. It removes the install folder if it is empty. Images and analysis results you saved alongside the app or in other folders are kept.</p>
+<p>If you see <strong>Removal incomplete</strong>, select <strong>Open log</strong> for details. Close any SenoQuant windows that are still open, then try uninstalling again.</p>
 <h3 id="macos">macOS<a class="headerlink" href="#macos" title="Permanent link">&para;</a></h3>
 <p>The <strong>macOS installer</strong> provides a native PKG installer that sets up SenoQuant with all dependencies.</p>
 <ol>
@@ -1569,17 +1592,12 @@
 <li>Launch <strong>SenoQuant</strong> from Spotlight, Launchpad, or your Applications folder.</li>
 </ol>
 <blockquote>
-<p><strong>Note:</strong> On first launch, a Terminal window opens showing installation progress. The initial setup creates a Python environment and installs napari, PyTorch, and SenoQuant dependencies. This may take <strong>5-10 minutes</strong> depending on your internet connection. Subsequent launches will be much faster.</p>
-<p>The Python environment, downloaded models, and logs are stored in <code>~/Library/Application Support/SenoQuant/</code>, while the app bundle remains at <code>~/Applications/SenoQuant.app</code>. Application upgrades rebuild the environment and clear its downloaded models.</p>
+<p>The first time you open SenoQuant, a Terminal window shows setup progress. Leave it open until SenoQuant starts. Setup may take <strong>5–10 minutes</strong>, depending on your internet connection.</p>
+<p>The Python environment, downloaded models, and logs are stored in <code>~/Library/Application Support/SenoQuant/</code>, while the app bundle remains at <code>~/Applications/SenoQuant.app</code>. Application upgrades retain downloaded models.</p>
 </blockquote>
-<p><strong>Architecture Support:</strong> Apple Silicon Macs include MPS (Metal Performance Shaders) acceleration for improved performance.</p>
-<h3 id="linux">Linux<a class="headerlink" href="#linux" title="Permanent link">&para;</a></h3>
-<p>Under construction</p>
-<h2 id="manual-installation-condapipuv">Manual installation (conda/pip/uv)<a class="headerlink" href="#manual-installation-condapipuv" title="Permanent link">&para;</a></h2>
-<p>For manual installation using conda, pip, and uv—whether you're on Windows, macOS, Linux, or doing development work—see the <a href="../../developer/installation/">Installation guide in the Developer Guide</a>.</p>
-<blockquote>
-<p><strong>Warning:</strong> Manual installations via <code>pip</code>/<code>uv</code> may not pull a GPU-enabled PyTorch build on Windows. If you need GPU acceleration, use the Windows Installer above. Or, troubleshoot PyTorch installation manually by following the <a href="https://pytorch.org/get-started/locally/">official PyTorch instructions</a>.</p>
-</blockquote>
+<h2 id="manual-installation">Manual installation<a class="headerlink" href="#manual-installation" title="Permanent link">&para;</a></h2>
+<p>To install a published release on Windows, macOS, or Linux, follow the <a href="../../developer/installation/#install-a-published-release">manual uv instructions</a>. For a source checkout, use the <a href="../../developer/installation/#automated-development-setup">development setup scripts</a>.</p>
+<p>For CUDA acceleration on x64 Windows, use the <a href="#windows">Windows installer</a> or select a CUDA build using the <a href="https://pytorch.org/get-started/locally/">PyTorch installation instructions</a>.</p>
 
 
 

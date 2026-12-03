@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1456,7 +1456,7 @@ uses a hybrid BioIO strategy. The reader:</p>
 <li>Uses <code>dask_tiles=True</code> when BioFormats is used for pixel loading.</li>
 <li>Extracts channel colors from OME metadata when available.</li>
 <li>Falls back to a default colormap cycle when all channels have the same color.</li>
-<li>Iterates scenes and channels to create napari layers.</li>
+<li>Loads the first time point from each selected scene and creates a napari layer for each channel.</li>
 </ul>
 <h2 id="batch-pipeline">Batch pipeline<a class="headerlink" href="#batch-pipeline" title="Permanent link">&para;</a></h2>
 <p>Batch processing is orchestrated by <code>BatchBackend</code> in
@@ -1493,15 +1493,13 @@ uses a hybrid BioIO strategy. The reader:</p>
   quantification exports.</li>
 </ul>
 <h3 id="cross-tab-settings-orchestration">Cross-tab settings orchestration<a class="headerlink" href="#cross-tab-settings-orchestration" title="Permanent link">&para;</a></h3>
-<p><code>SenoQuantWidget</code> instantiates all tab widgets. Settings currently receives
+<p><code>SenoQuantWidget</code> instantiates all tab widgets. Settings receives
 Segmentation, Spots, and Batch tab references and uses them to:</p>
 <ul>
 <li>Export segmentation and spots configuration into <code>tab_settings</code>.</li>
 <li>Export batch state into <code>batch_job</code>.</li>
 <li>Restore those states when loading a bundle.</li>
 </ul>
-<p>Prediction, Quantification, and Visualization settings are currently not
-restored by the Settings tab.</p>
 
 
 

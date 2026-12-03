@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1537,7 +1537,7 @@
 <li>
 <p><strong>Set threshold</strong> (checkbox per row): Enable intensity thresholding.</p>
 <ul>
-<li><strong>Threshold</strong> (slider): Threshold level (enabled when checkbox checked). The values set here are linked to the napari layer contrast limits for easy visualization. <strong>Mean</strong> intensities outside and within the thresholded region will marked in the output files.</li>
+<li><strong>Threshold</strong> (slider) sets the bounds and updates the napari layer contrast limits. The export compares each cell's mean intensity with those bounds.</li>
 <li>
 <p><strong>Method</strong> (dropdown): Various thresholding methods:</p>
 <ul>
@@ -1591,19 +1591,19 @@
 </ul>
 <p><strong>Morphological metrics (3D images):</strong></p>
 <ul>
-<li><code>morph_volume</code> - Volume in pixels.</li>
+<li><code>morph_volume</code> - Volume in voxels.</li>
 <li><code>morph_volume_um3</code> - Volume in µm³ (if pixel sizes available).</li>
 <li>Limited shape descriptors (regionprops 3D limitation).</li>
 </ul>
 <p><strong>Centroid coordinates:</strong></p>
 <ul>
-<li>2D: <code>centroid_y</code>, <code>centroid_x</code> (pixels and µm if available).</li>
-<li>3D: <code>centroid_z</code>, <code>centroid_y</code>, <code>centroid_x</code> (pixels and µm if available).</li>
+<li><code>centroid_&lt;axis&gt;_pixels</code> gives <code>y</code> and <code>x</code> coordinates in 2D, or <code>z</code>, <code>y</code>, and <code>x</code> coordinates in 3D.</li>
+<li><code>centroid_&lt;axis&gt;_um</code> gives the corresponding coordinates in micrometers when calibration is available.</li>
 </ul>
 <p><strong>Intensity metrics (per channel):</strong></p>
 <ul>
 <li><code>&lt;channel&gt;_mean_intensity</code> - Mean pixel intensity.</li>
-<li><code>&lt;channel&gt;_integrated_intensity</code> - mean × area × pixel_volume.</li>
+<li><code>&lt;channel&gt;_integrated_intensity</code> - Raw sum multiplied by the physical area of one pixel in 2D or the physical volume of one voxel in 3D. It equals the raw sum when calibration is unavailable.</li>
 <li><code>&lt;channel&gt;_raw_integrated_intensity</code> - Sum of pixel values.</li>
 </ul>
 <p><strong>Thresholded intensity (when enabled):</strong></p>
@@ -1625,7 +1625,7 @@
 <p><strong>Reference columns:</strong></p>
 <ul>
 <li><code>label_id</code> - Unique ID of the segmentation instance (a nucleus or a cytoplasm).</li>
-<li><code>file_path</code> - Full source path.</li>
+<li><code>file_path</code> - Source path when available in the layer metadata.</li>
 <li><code>segmentation_type</code> - "nuclear" or "cytoplasmic".</li>
 <li><code>overlaps_with</code> - Semicolon-separated list of overlapping labels from other segmentations in this feature, using sanitized segmentation tokens like <code>&lt;segmentation_token&gt;_&lt;label_id&gt;</code>.</li>
 </ul>
