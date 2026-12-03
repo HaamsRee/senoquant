@@ -22,7 +22,7 @@ Install ImageMagick and Inno Setup 6.7.4. Build the payload and compile the inst
 
 The payload is staged at `dist/windows-installer/senoquant/`. The installer is written to `installer/windows/Output/SenoQuant-Installer.exe`. The package retains its application ID, Start Menu shortcut, optional desktop shortcut, and default `%LOCALAPPDATA%\SenoQuant` install location.
 
-The payload includes the exact x64 Python installed by uv on the build machine. Windows setup uses its concrete interpreter path because Inno Setup's process protection blocks traversal of uv's patch-upgrade junction. `post_install.ps1` uses bundled uv to create the private environment and sync the pinned dependencies. The shortcut can retry setup if it was interrupted. See `post_install.log` in the application directory for setup errors.
+The payload includes the exact x64 Python installed by uv on the build machine. Windows setup uses its concrete interpreter path because Inno Setup's process protection blocks traversal of uv's patch-upgrade junction. `post_install.ps1` uses bundled uv to create the private environment and sync the pinned dependencies. Inno Setup shows the worker's stages and live output under **Show details**. **Launch SenoQuant** is available when the worker succeeds and an active runtime exists. A bootstrap failure displays **SenoQuant setup incomplete** and exits with code `70`, including in silent setup. The **Open log** button opens the worker log in `%TEMP%`. The PowerShell transcript is also available at `post_install.log` in the application directory.
 
 | Host | Python | Inference |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ On x64, check `nvidia-smi` and use the managed interpreter to check `torch.cuda.
 
 Both Windows profiles use the x64 Microsoft Visual C++ runtime. The builder downloads a pinned Microsoft redistributable archive, checks its SHA-256 hash, and copies the release CRT and OpenMP DLLs beside the bundled Python executable. Setup verifies which DLLs the Python process loaded. The DLLs live in the application directory and are removed with the installer payload on uninstall. [Microsoft app-local redistribution documentation](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files#install-individual-redistributable-files)
 
-The uninstaller checks for active SenoQuant processes, including processes started by the bundled base interpreter. It removes the managed runtime, model cache, and setup log. Files in a custom install directory and datasets or exports outside runtime storage are preserved.
+The uninstaller shows the process check, runtime cleanup, and native app-file removal in its progress window. It checks processes started by the bundled base interpreter and stops before native app-file removal if the cleanup worker fails. The failure dialog links to the removal log in `%TEMP%`, which survives uninstall. Silent removal also returns a nonzero exit code on worker failure. Successful cleanup removes the managed runtime, model cache, and setup transcript. Files in a custom install directory and datasets or exports outside runtime storage are preserved.
 
 ## macOS installer
 

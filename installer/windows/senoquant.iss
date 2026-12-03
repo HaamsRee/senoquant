@@ -37,13 +37,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"
 
-[Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\post_install.ps1"" ""{app}"""; Flags: waituntilterminated; StatusMsg: "Setting up SenoQuant environment..."
-
 [UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -AppDir ""{app}"""; Flags: waituntilterminated runhidden skipifdoesntexist logoutput; RunOnceId: "SenoQuantRuntimeCleanup"
+; The UI hook owns cleanup. Supersede any legacy command in an upgrade's uninstall log.
+Filename: "{cmd}"; Parameters: "/D /C exit /B 0"; Flags: waituntilterminated runhidden; RunOnceId: "SenoQuantRuntimeCleanup"
 
 [Code]
+#include "progress_ui.iss"
+
 function IsProgramFilesPath(const Path: string): Boolean;
 var
 	pf: string;
@@ -69,46 +69,5 @@ begin
 				MB_OK
 			);
 		end;
-	end;
-end;
-
-function InitializeUninstall(): Boolean;
-var
-	resultCode: Integer;
-	scriptPath: string;
-	parameters: string;
-begin
-	Result := True;
-	scriptPath := ExpandConstant('{app}\uninstall.ps1');
-	if not FileExists(scriptPath) then
-		exit;
-
-	parameters := '-NoProfile -ExecutionPolicy Bypass -File "' + scriptPath +
-		'" -AppDir "' + ExpandConstant('{app}') + '" -CheckOnly';
-	if not Exec(
-		ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-		parameters,
-		'',
-		SW_HIDE,
-		ewWaitUntilTerminated,
-		resultCode
-	) then
-	begin
-		MsgBox('SenoQuant could not check its runtime before uninstalling.', mbError, MB_OK);
-		Result := False;
-	end
-	else if resultCode = 20 then
-	begin
-		MsgBox(
-			'SenoQuant is still running. Close it before uninstalling.',
-			mbError,
-			MB_OK
-		);
-		Result := False;
-	end
-	else if resultCode <> 0 then
-	begin
-		MsgBox('SenoQuant could not verify its runtime paths for uninstall.', mbError, MB_OK);
-		Result := False;
 	end;
 end;

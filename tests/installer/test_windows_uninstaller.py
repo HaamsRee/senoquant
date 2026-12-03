@@ -170,9 +170,11 @@ class TestWindowsUninstaller(unittest.TestCase):
             encoding="utf-8"
         )
         inno_setup = (WINDOWS_INSTALLER / "senoquant.iss").read_text(encoding="utf-8")
+        progress_ui = (WINDOWS_INSTALLER / "progress_ui.iss").read_text(encoding="utf-8")
 
         self.assertIn('".senoquant-managed-install"', build_script)
         self.assertIn('"uninstall.ps1"', build_script)
-        self.assertIn("[UninstallRun]", inno_setup)
-        self.assertIn("InitializeUninstall", inno_setup)
-        self.assertIn("-CheckOnly", inno_setup)
+        self.assertIn('#include "progress_ui.iss"', inno_setup)
+        self.assertIn('RunOnceId: "SenoQuantRuntimeCleanup"', inno_setup)
+        self.assertIn("CurUninstallStepChanged", progress_ui)
+        self.assertIn("-CheckOnly", progress_ui)

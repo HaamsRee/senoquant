@@ -21,6 +21,12 @@ ENVIRONMENT_NAME = re.compile(r"[0-9a-f]{16}-[0-9a-f]{12}")
 WINDOWS = sys.platform == "win32"
 
 
+def report_stage(stage: str) -> None:
+    """Send a Windows setup stage alongside the regular worker output."""
+    if WINDOWS and os.environ.get("SENOQUANT_INSTALLER_PROGRESS") == "1":
+        print(f"[SenoQuant stage] {stage}", flush=True)
+
+
 def redirected(path: Path) -> bool:
     try:
         entry = path.lstat()
@@ -126,15 +132,18 @@ def provision(runtime: Path, bundle: Path, wheel: Path, lock: Path, identity: st
     command = [str(uv), "--no-config", "--system-certs"]
     options = ["--python", str(python_in(environment))]
     try:
+        report_stage("Creating the Python environment...")
         print(f"[SenoQuant] Preparing {profile} runtime at {environment}", flush=True)
         subprocess.run(command + ["venv", "--python", sys._base_executable, str(environment)],
                        cwd=bundle, env=env, check=True)
         (environment / ENV_MARKER).touch()
+        report_stage("Downloading and installing dependencies...")
         subprocess.run(command + ["pip", "sync", *options, "--require-hashes", "--only-binary", ":all:",
                                   "--default-index", "https://pypi.org/simple", str(lock)],
                        cwd=bundle, env=env, check=True)
         subprocess.run(command + ["pip", "install", *options, "--no-deps", str(wheel)],
                        cwd=bundle, env=env, check=True)
+        report_stage("Checking the installed runtime...")
         subprocess.run(command + ["pip", "check", *options], cwd=bundle, env=env, check=True)
         subprocess.run(app_command(environment, bundle / "runtime_probe.py", "verify", profile),
                        cwd=bundle, env=env, check=True)
@@ -191,10 +200,12 @@ def main() -> int:
     private_python = bundle / "tools/python" if WINDOWS else runtime / "python"
     if not Path(sys.base_prefix).resolve().is_relative_to(private_python.resolve()):
         raise RuntimeError("The installer must use its private uv-managed Python.")
+    report_stage("Checking the existing installation...")
     with install_lock(runtime / "setup.lock"):
         (runtime / "envs").mkdir(exist_ok=True)
         environment = ensure_environment(runtime, bundle, args.profile, args.mode == "launch")
         env = app_environment(environment, runtime)
+        report_stage("Finishing runtime setup...")
         subprocess.run(app_command(environment, bundle / "runtime_probe.py", "cleanup", str(app_data)),
                        cwd=bundle, env=env, check=False)
         if args.mode == "setup":

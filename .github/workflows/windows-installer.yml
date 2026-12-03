@@ -54,6 +54,13 @@ jobs:
           $iscc = Join-Path $env:RUNNER_TEMP 'Inno Setup 6\ISCC.exe'
           & $iscc .\installer\windows\senoquant.iss
 
+      - name: Test native setup and removal error handling
+        shell: pwsh
+        run: |
+          $env:SENOQUANT_ISCC = Join-Path $env:RUNNER_TEMP 'Inno Setup 6\ISCC.exe'
+          $pythonVersion = (Get-Content .python-version -Raw).Trim()
+          uv run --no-project --isolated --managed-python --python $pythonVersion python tests/installer/test_windows_installer_ui.py
+
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:

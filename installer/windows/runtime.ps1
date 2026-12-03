@@ -24,6 +24,10 @@ function Invoke-SenoQuantRuntime {
         UV_CACHE_DIR = Join-Path $runtime 'cache'
         UV_PYTHON_DOWNLOADS = 'never'
     }
+    if ($Mode -eq 'setup') {
+        $settings['UV_NO_PROGRESS'] = '1'
+        $settings['SENOQUANT_INSTALLER_PROGRESS'] = '1'
+    }
     foreach ($path in @($AppDir, $runtime, $settings.UV_CACHE_DIR)) {
         $entry = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
         if ($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) {

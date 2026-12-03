@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 from uuid import uuid4
 
-from runtime_bootstrap import ENV_MARKER, ENVIRONMENT_NAME, WINDOWS, redirected, remove_tree
+from runtime_bootstrap import ENV_MARKER, ENVIRONMENT_NAME, WINDOWS, redirected, remove_tree, report_stage
 
 
 def verify_windows_crt() -> None:
@@ -43,10 +43,12 @@ def verify(profile: str) -> None:
 
     if WINDOWS:
         verify_windows_crt()
+    report_stage("Setting up Java and checking Bio-Formats...")
     java_home = configure_java()
     verify_java_and_bioformats(java_home)
     java = java_home / "bin" / ("java.exe" if WINDOWS else "java")
     (Path(sys.prefix) / "java-launcher").write_text(str(java) + "\n", encoding="utf-8")
+    report_stage("Verifying ONNX Runtime...")
     if "CPUExecutionProvider" not in ort.get_available_providers():
         raise RuntimeError("ONNX Runtime CPU execution is unavailable.")
     tensor = [helper.make_tensor_value_info(name, TensorProto.FLOAT, [1]) for name in ("x", "y")]
