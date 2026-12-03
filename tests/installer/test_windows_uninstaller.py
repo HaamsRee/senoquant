@@ -45,10 +45,11 @@ def _run_uninstaller(
 class TestWindowsUninstaller(unittest.TestCase):
     def test_removes_only_managed_runtime_files(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_dir:
-            app_dir = Path(temporary_dir) / "SenoQuant"
+            app_dir = Path(temporary_dir) / "SenoQuant test install"
             environment_file = app_dir / "env" / "nested" / "runtime.dll"
             environment_file.parent.mkdir(parents=True)
             environment_file.write_text("runtime", encoding="utf-8")
+            environment_file.chmod(0o444)
             (app_dir / MANAGED_INSTALL_MARKER).write_text("managed", encoding="utf-8")
             (app_dir / "installed_version").write_text("1.2.3", encoding="utf-8")
             (app_dir / "post_install.log").write_text("log", encoding="utf-8")

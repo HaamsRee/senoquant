@@ -121,15 +121,16 @@ try {
 
     foreach ($directory in $managedDirectories) {
         Write-Host "[SenoQuant] Removing managed runtime: $directory"
-        # Use extended-length paths for the deep file trees shipped by scientific wheels.
-        $extended = if ($directory.StartsWith('\\?\')) {
+        # Only Windows needs the extended-length path syntax for deep wheel trees.
+        $removalPath = if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT -or
+            $directory.StartsWith('\\?\')) {
             $directory
         } elseif ($directory.StartsWith('\\')) {
             '\\?\UNC\' + $directory.Substring(2)
         } else {
             '\\?\' + $directory
         }
-        Remove-ManagedDirectory -Path $extended
+        Remove-ManagedDirectory -Path $removalPath
     }
 
     foreach ($fileName in @("installed_version", "post_install.log")) {
