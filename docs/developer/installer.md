@@ -35,6 +35,8 @@ Both Windows profiles use the x64 Microsoft Visual C++ runtime. The builder down
 
 The uninstaller shows the process check, runtime cleanup, and native app-file removal in its progress window. It checks processes started by the bundled base interpreter and stops before native app-file removal if the cleanup worker fails. The failure dialog links to the removal log in `%TEMP%`, which survives uninstall. Silent removal also returns a nonzero exit code on worker failure. Successful cleanup removes the managed runtime, model cache, and setup transcript. Files in a custom install directory and datasets or exports outside runtime storage are preserved.
 
+Setup and removal use the shared `progress_worker.iss` launcher to collect PowerShell output and keep **Show details** interactive while the worker runs. The native Windows installer tests check that the button opens and closes the panel before either worker exits.
+
 ## macOS installer
 
 Build on a native Apple Silicon Mac. Install an icon converter, such as `librsvg`, before building.

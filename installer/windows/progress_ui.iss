@@ -1,3 +1,5 @@
+#include "progress_worker.iss"
+
 const
   StagePrefix = '[SenoQuant stage] ';
   SetupIncompleteExitCode = 70;
@@ -26,7 +28,7 @@ begin
   SendMessage(ProgressMemo.Handle, $00B7, 0, 0);  { EM_SCROLLCARET }
 end;
 
-procedure WorkerOutput(const Line: String; const Error, FirstLine: Boolean);
+procedure WorkerOutput(const Line: String);
 var
   Lines: TArrayOfString;
   FollowOutput: Boolean;
@@ -57,7 +59,7 @@ begin
     GetDateTimeString('yyyymmdd-hhnnss', '-', ':') + '-' + IntToStr(Random(1000000)) + '.log';
   WritesProgressLog := True;
   Log('SenoQuant ' + Operation + ' details: ' + ProgressLogPath);
-  WorkerOutput(StagePrefix + Stage, False, True);
+  WorkerOutput(StagePrefix + Stage);
 end;
 
 procedure ToggleDetails(Sender: TObject);
@@ -94,31 +96,37 @@ end;
 
 function RunWorker(const ScriptName, Arguments: String): Integer;
 var
-  AppDir, ScriptPath, Params, Failure: String;
-  ExitCode: Integer;
+  AppDir, ScriptPath, Params, PowerShell: String;
+  Window: HWND;
 begin
   Result := -1;
   AppDir := ExpandConstant('{app}');
   ScriptPath := AppDir + '\' + ScriptName;
   if not FileExists(ScriptPath) then begin
-    WorkerOutput('Could not find ' + ScriptPath, True, False);
+    WorkerOutput('Could not find ' + ScriptPath);
     exit;
   end;
   Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath +
     '" -AppDir "' + AppDir + '" ' + Arguments;
+  if Is64BitInstallMode then
+    PowerShell := ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe')
+  else
+    PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  Window := 0;
+  if IsUninstaller then begin
+    if not UninstallSilent then
+      Window := UninstallProgressForm.Handle;
+  end else if not WizardSilent then
+    Window := WizardForm.Handle;
+
   WorkerRunning := True;
   try
     try
-      if ExecAndLogOutput(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-        Params, AppDir, SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode, @WorkerOutput) then begin
-        Result := ExitCode;
-        WorkerOutput(ScriptName + ' exited with code ' + IntToStr(ExitCode) + '.', ExitCode <> 0, False);
-      end else begin
-        Failure := SysErrorMessage(ExitCode);
-        WorkerOutput('Could not start ' + ScriptName + '. ' + Failure, True, False);
-      end;
+      { Inno Setup's blocking ExecAndLogOutput disables the entire form. }
+      Result := RunProgressProcess(PowerShell, Params, AppDir, Window);
+      WorkerOutput(ScriptName + ' exited with code ' + IntToStr(Result) + '.');
     except
-      WorkerOutput('Could not wait for ' + ScriptName + '. ' + GetExceptionMessage, True, False);
+      WorkerOutput('Could not run ' + ScriptName + '. ' + GetExceptionMessage);
     end;
   finally
     WorkerRunning := False;
@@ -185,10 +193,10 @@ begin
     RuntimeReady := RunWorker('post_install.ps1', '') = 0;
     if RuntimeReady and not FileExists(ExpandConstant('{app}\runtime\active')) then begin
       RuntimeReady := False;
-      WorkerOutput('Setup did not leave a verified active runtime.', True, False);
+      WorkerOutput('Setup did not leave a verified active runtime.');
     end;
     if not RuntimeReady then
-      WorkerOutput('SenoQuant setup incomplete. See the setup log for details.', True, False);
+      WorkerOutput('SenoQuant setup incomplete. See the setup log for details.');
   finally
     if not WizardSilent then
       SetupProgressPage.Hide;
@@ -230,7 +238,7 @@ end;
 
 procedure AbortRemoval(const Explanation: String);
 begin
-  WorkerOutput('Removal incomplete. ' + Explanation, True, False);
+  WorkerOutput('Removal incomplete. ' + Explanation);
   if not UninstallSilent then begin
     UninstallProgressForm.ProgressBar.Style := npbstNormal;
     UninstallProgressForm.ProgressBar.State := npbsError;
@@ -262,7 +270,7 @@ begin
     if ExitCode <> 0 then
       AbortRemoval('The runtime could not be checked safely. Open the log for details.');
 
-    WorkerOutput(StagePrefix + 'Removing the runtime and model cache...', False, False);
+    WorkerOutput(StagePrefix + 'Removing the runtime and model cache...');
     ExitCode := RunWorker('uninstall.ps1', '');
     if ExitCode = AppStillRunningExitCode then
       AbortRemoval('SenoQuant is still running. Close it and retry removal.');
@@ -272,7 +280,7 @@ begin
     FileExists(ExpandConstant('{app}\runtime\.senoquant-managed-runtime')) then
       AbortRemoval('The cleanup script is missing. Run the installer to repair it, then retry removal.');
 
-  WorkerOutput(StagePrefix + 'Removing app files...', False, False);
+  WorkerOutput(StagePrefix + 'Removing app files...');
   if not UninstallSilent then
     UninstallProgressForm.ProgressBar.Style := npbstNormal;
 end;

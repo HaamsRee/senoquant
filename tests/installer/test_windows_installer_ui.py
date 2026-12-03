@@ -1,4 +1,4 @@
-"""Exercise native setup and removal exit codes with synthetic workers."""
+"""Exercise native setup and removal with synthetic PowerShell workers."""
 
 from __future__ import annotations
 
@@ -8,15 +8,30 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from uuid import uuid4
 
 
 WINDOWS_INSTALLER = Path(__file__).resolve().parents[2] / "installer" / "windows"
 ISCC = os.environ.get("SENOQUANT_ISCC") or shutil.which("ISCC.exe")
+DETAILS_PROBE = r"""param([string]$AppDir)
+if ($env:SENOQUANT_TEST_DETAILS -ne '1') { return }
+
+Write-Output 'Waiting for details clicks'
+$receipt = Join-Path $AppDir 'details-verified'
+$deadline = (Get-Date).AddSeconds(10)
+while (-not (Test-Path -LiteralPath $receipt)) {
+    if ((Get-Date) -ge $deadline) { throw 'The details button did not respond.' }
+    Start-Sleep -Milliseconds 50
+}
+Remove-Item -LiteralPath $receipt
+Write-Output 'Details button responded during the worker'
+"""
 SETUP_WORKER = r"""param([string]$AppDir)
 $ErrorActionPreference = 'Stop'
 Write-Output '[SenoQuant stage] Installing test dependencies...'
+& (Join-Path $PSScriptRoot 'details_probe.ps1') -AppDir $AppDir
 if (Test-Path -LiteralPath (Join-Path $AppDir 'fail-setup')) {
     [Console]::Error.WriteLine('Simulated setup error')
     exit 7
@@ -29,7 +44,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'skip-receipt'))) {
 }
 """
 REMOVAL_WORKER = r"""param([string]$AppDir, [switch]$CheckOnly)
+$ErrorActionPreference = 'Stop'
 if (Test-Path -LiteralPath (Join-Path $AppDir 'app-running')) { exit 20 }
+if (-not $CheckOnly) { & (Join-Path $PSScriptRoot 'details_probe.ps1') -AppDir $AppDir }
 if ((-not $CheckOnly) -and (Test-Path -LiteralPath (Join-Path $AppDir 'fail-removal'))) {
     [Console]::Error.WriteLine('Simulated removal error')
     exit 9
@@ -44,10 +61,11 @@ class TestWindowsInstallerUI(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         directory = tempfile.TemporaryDirectory(prefix="senoquant-ui-test-")
-        cls.addClassCleanup(directory.cleanup)
+        cls.addClassCleanup(cls.cleanup_fixture, directory)
         cls.root = Path(directory.name).resolve()
         (cls.root / "post_install.ps1").write_text(SETUP_WORKER, encoding="ascii")
         (cls.root / "uninstall.ps1").write_text(REMOVAL_WORKER, encoding="ascii")
+        (cls.root / "details_probe.ps1").write_text(DETAILS_PROBE, encoding="ascii")
         shutil.copy2(WINDOWS_INSTALLER / "uninstall.ps1", cls.root / "cleanup.ps1")
         (cls.root / ".senoquant-managed-install").touch()
         (cls.root / "payload.txt").touch()
@@ -59,6 +77,8 @@ AppName=SenoQuant UI Test
 AppVersion=0.0.0
 DefaultDirName={{tmp}}\\SenoQuant UI Test
 PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 CreateUninstallRegKey=no
 OutputDir=.
 OutputBaseFilename=ui-test
@@ -71,12 +91,26 @@ Source: "payload.txt"; DestDir: "{{app}}"
 
 [Code]
 #include "{WINDOWS_INSTALLER / 'progress_ui.iss'}"
+#include "{Path(__file__).with_name('check_details_clicks.iss').resolve()}"
 """,
             encoding="utf-8",
         )
         compile_result = cls.run_hidden([str(ISCC), "/Q", str(script)])
         if compile_result.returncode:
             raise RuntimeError(compile_result.stdout + compile_result.stderr)
+
+    @staticmethod
+    def cleanup_fixture(directory: tempfile.TemporaryDirectory[str]) -> None:
+        # Inno's second uninstaller process can still be closing its temp files.
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                directory.cleanup()
+                return
+            except PermissionError as error:
+                if error.winerror != 32 or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.05)
 
     @staticmethod
     def run_hidden(command: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -133,6 +167,18 @@ Source: "payload.txt"; DestDir: "{{app}}"
         self.assertIn("Simulated setup error", log)
         self.assertIn("exited with code 7", log)
         self.assertIn("setup incomplete", log)
+
+    def test_details_respond_during_setup_and_removal(self) -> None:
+        self.env["SENOQUANT_TEST_DETAILS"] = "1"
+        result = self.install()
+        log = self.operation_log("setup")
+        self.assertEqual(result.returncode, 0, log)
+        self.assertIn("Details button responded during the worker", log)
+
+        result = self.remove_app()
+        log = self.operation_log("removal")
+        self.assertEqual(result.returncode, 0, log)
+        self.assertIn("Details button responded during the worker", log)
 
     def test_setup_requires_an_active_runtime(self) -> None:
         (self.app / "skip-receipt").touch()
