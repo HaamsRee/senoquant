@@ -84,20 +84,13 @@ def test_iter_input_files_filters_extensions(tmp_path) -> None:
     assert len(result) == 2
 
 
-def test_list_scenes_no_scenes(tmp_path) -> None:
-    """Test listing scenes from single-scene file.
-
-    Returns
-    -------
-    None
-    """
-    # Create a dummy file
+def test_list_scenes_no_scenes(monkeypatch, tmp_path) -> None:
+    """Report no scenes when the reader has no scene metadata."""
     test_file = tmp_path / "image.tif"
-    test_file.write_bytes(b"dummy")
+    image = types.SimpleNamespace(scenes=(), close=lambda: None)
+    monkeypatch.setattr(batch_io.reader_core, "_open_bioimage", lambda _path: image)
 
-    result = batch_io.list_scenes(test_file)
-    # Should return empty list or None for single-scene files
-    assert result is None or result == []
+    assert batch_io.list_scenes(test_file) == []
 
 
 def test_safe_scene_dir_sanitizes_name() -> None:

@@ -11,11 +11,6 @@ import unittest
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 WINDOWS_INSTALLER = REPOSITORY_ROOT / "installer" / "windows"
 MACOS_INSTALLER = REPOSITORY_ROOT / "installer" / "macos"
-BOOTSTRAP_SECURITY_PACKAGES = (
-    "pip>=26.2.2",
-    "conda-forge::ca-certificates>=2026.10.19",
-    "conda-forge::certifi>=2026.10.19",
-)
 
 
 def _powershell() -> str | None:
@@ -75,38 +70,22 @@ class TestPlatformScripts(unittest.TestCase):
         build_script = (
             WINDOWS_INSTALLER / "build_windows_installer.ps1"
         ).read_text(encoding="utf-8")
-        post_install = (WINDOWS_INSTALLER / "post_install.ps1").read_text(
-            encoding="utf-8",
-        )
+        runtime = (WINDOWS_INSTALLER / "runtime.ps1").read_text(encoding="utf-8")
+        bundled = (REPOSITORY_ROOT / "installer" / "prepare_runtime.py").read_text(encoding="utf-8")
         inno_setup = (WINDOWS_INSTALLER / "senoquant.iss").read_text(
             encoding="utf-8",
         )
 
-        self.assertIn('"platform.ps1"', build_script)
-        self.assertIn("Test-SenoQuantWindowsArm64", post_install)
-        self.assertIn(
-            "Installing CPU PyTorch for Windows ARM64 x64 emulation",
-            post_install,
-        )
-        self.assertIn("https://download.pytorch.org/whl/cpu", post_install)
-        self.assertIn("$windowsBuild -lt 26100", post_install)
-        self.assertIn("CPUExecutionProvider", post_install)
-        self.assertIn("& $uvExe pip install", post_install)
-        self.assertIn("ForEach-Object { $_.ToString() }", post_install)
-        self.assertIn('$ErrorActionPreference = "Continue"', post_install)
-        self.assertNotIn("senoquant_uv_install.py", post_install)
-        self.assertNotIn('"--force-reinstall"', post_install)
+        self.assertIn("'platform.ps1'", build_script)
+        self.assertIn("'runtime.ps1'", build_script)
+        self.assertIn("if (Test-SenoQuantWindowsArm64)", runtime)
+        self.assertIn("-lt 26100", runtime)
+        self.assertIn("$profile = 'windows-cpu'", runtime)
+        self.assertIn('("windows-cu121", "windows-cpu")', bundled)
+        self.assertIn("-win_amd64.whl", bundled)
         self.assertIn("ArchitecturesAllowed=x64compatible", inno_setup)
-        self.assertLess(
-            post_install.index("Installing CPU PyTorch"),
-            post_install.index("Installing napari"),
-        )
-        self.assertLess(
-            post_install.index("Installing napari"),
-            post_install.index("Installing SenoQuant wheel"),
-        )
 
-    def test_postinstall_requires_bundled_constraints_before_setup(self) -> None:
+    def test_postinstall_requires_bundled_dependency_manifest_before_setup(self) -> None:
         powershell = _powershell()
         if powershell is None:
             self.skipTest("PowerShell is unavailable")
@@ -128,87 +107,61 @@ class TestPlatformScripts(unittest.TestCase):
                 check=False,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Constraints file not found", result.stdout + result.stderr)
-            self.assertEqual(list(Path(app_dir).iterdir()), [])
+            self.assertIn("Bundled dependency manifest not found", result.stdout + result.stderr)
+            self.assertFalse((Path(app_dir) / "runtime").exists())
 
-    def test_windows_uv_bootstrap_uses_constraints_and_stops_after_pip_failure(self) -> None:
+    def test_windows_development_sync_stops_before_java_on_failure(self) -> None:
         powershell = _powershell()
         if powershell is None:
             self.skipTest("PowerShell is unavailable")
 
-        with tempfile.TemporaryDirectory(prefix="senoquant uv bootstrap ") as directory:
+        with tempfile.TemporaryDirectory(prefix="senoquant uv setup ") as directory:
             checkout = Path(directory)
             script = checkout / "scripts" / "development" / "setup_windows.ps1"
             script.parent.mkdir(parents=True)
-            shutil.copy2(
-                REPOSITORY_ROOT / "scripts" / "development" / script.name, script,
-            )
-            for name in ("pyproject.toml", "constraints.txt"):
-                shutil.copy2(REPOSITORY_ROOT / name, checkout / name)
-            script_literal = str(script).replace("'", "''")
-            for exists in (False, True):
-                for failure_stage in ("", "native", "pip"):
-                    with self.subTest(exists=exists, failure_stage=failure_stage):
-                        command = f"""
-$global:CondaCalls = [System.Collections.Generic.List[object]]::new()
-$global:EnvironmentExists = ${str(exists).lower()}
-$global:FailureStage = '{failure_stage}'
-function conda {{
-    $global:CondaCalls.Add(@($args))
-    $global:LASTEXITCODE = 0
-    if ($args[-1] -eq '--version') {{
-        if (-not $global:EnvironmentExists) {{ $global:LASTEXITCODE = 17 }}
-    }} elseif ($args -contains '-c') {{
-        'AMD64'
-    }} elseif (($global:FailureStage -eq 'native' -and
-                $args[0] -in @('create', 'install')) -or
-               ($global:FailureStage -eq 'pip' -and
-                $args -contains '--upgrade')) {{
-        $global:LASTEXITCODE = 17
-    }}
+            shutil.copy2(REPOSITORY_ROOT / ".python-version", checkout)
+            shutil.copy2(REPOSITORY_ROOT / "scripts" / "development" / script.name, script)
+            script_path = str(script).replace("'", "''")
+            version = (checkout / ".python-version").read_text().strip()
+            for fail_sync in (False, True):
+                with self.subTest(fail_sync=fail_sync):
+                    command = f"""
+$global:UvCalls = [System.Collections.Generic.List[object]]::new()
+function uv {{
+    $global:UvCalls.Add(@{{ args = @($args); environment = $env:UV_PROJECT_ENVIRONMENT }})
+    $global:LASTEXITCODE = if (${str(fail_sync).lower()} -and $args[0] -eq 'sync') {{ 17 }} else {{ 0 }}
 }}
+$env:UV_PROJECT_ENVIRONMENT = 'original'
 $failure = $null
-try {{ & '{script_literal}' }} catch {{ $failure = $_.Exception.Message }}
-@{{calls = $global:CondaCalls.ToArray(); failure = $failure}} |
+try {{ & '{script_path}' -EnvironmentPath '.custom-venv' }} catch {{ $failure = $_.Exception.Message }}
+@{{calls = @($global:UvCalls.ToArray()); failure = $failure; environment = $env:UV_PROJECT_ENVIRONMENT}} |
     ConvertTo-Json -Depth 5 -Compress
 """
-                        result = subprocess.run(
-                            [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass",
-                             "-Command", command],
-                            cwd=checkout, capture_output=True, text=True, check=True,
-                        )
-                        receipt = json.loads(result.stdout.splitlines()[-1])
-                        calls = receipt["calls"]
-                        native_calls = [c for c in calls if c[0] in {"create", "install"}]
-                        self.assertEqual(len(native_calls), 1)
-                        self.assertEqual(native_calls[0][0], "install" if exists else "create")
-                        for requirement in BOOTSTRAP_SECURITY_PACKAGES:
-                            self.assertIn(requirement, native_calls[0])
-                        pip_calls = [c for c in calls if "python" in c and "pip" in c]
-                        uv_calls = [c for c in pip_calls if c[-1] == "uv"]
-                        dependency_calls = [c for c in calls if "--editable" in c]
-                        if failure_stage == "native":
-                            self.assertIn("Failed to create or update", receipt["failure"])
-                            self.assertEqual(pip_calls, [])
-                            self.assertEqual(dependency_calls, [])
-                            continue
-                        self.assertLess(calls.index(native_calls[0]), calls.index(pip_calls[0]))
-                        if failure_stage == "pip":
-                            self.assertIn("Failed to upgrade pip", receipt["failure"])
-                            self.assertEqual(uv_calls, [])
-                            self.assertEqual(dependency_calls, [])
-                        else:
-                            self.assertIsNone(receipt["failure"])
-                            self.assertEqual(len(uv_calls), 1)
-                            constraint = Path(
-                                uv_calls[0][uv_calls[0].index("--constraint") + 1]
-                            )
-                            self.assertEqual(constraint.resolve(), checkout / "constraints.txt")
-                            self.assertTrue(constraint.is_file())
-                            self.assertEqual(len(dependency_calls), 1)
-                            self.assertLess(calls.index(uv_calls[0]), calls.index(dependency_calls[0]))
+                    result = subprocess.run(
+                        [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass",
+                         "-Command", command],
+                        cwd=checkout, capture_output=True, text=True, check=True,
+                    )
+                    receipt = json.loads(result.stdout.splitlines()[-1])
+                    calls = receipt["calls"]
+                    self.assertEqual(receipt["environment"], "original")
+                    self.assertTrue(all(call["environment"] == ".custom-venv" for call in calls))
+                    sync_args = calls[0]["args"]
+                    self.assertEqual(sync_args[:5], [
+                        "sync", "--locked", "--managed-python", "--system-certs", "--python",
+                    ])
+                    self.assertIn(sync_args[5], (version, f"cpython-{version}-windows-x86_64"))
+                    if fail_sync:
+                        self.assertIn("Failed to sync", receipt["failure"])
+                        self.assertEqual(len(calls), 1)
+                    else:
+                        self.assertIsNone(receipt["failure"])
+                        self.assertEqual(calls[1]["args"], [
+                            "run", "--no-sync", "--python", sync_args[5], "python",
+                            "scripts/development/runtime/check_java.py",
+                        ])
 
-    def test_unix_bootstrap_updates_certificates_before_pip(self) -> None:
+    def test_unix_development_scripts_use_locked_uv_environment(self) -> None:
         bash = shutil.which("bash") if os.name != "nt" else None
         if os.name == "nt" and (git := shutil.which("git")):
             candidate = Path(git).parent.parent / "bin" / "bash.exe"
@@ -217,105 +170,65 @@ try {{ & '{script_literal}' }} catch {{ $failure = $_.Exception.Message }}
         if bash is None:
             self.skipTest("Bash is unavailable")
 
-        with tempfile.TemporaryDirectory(prefix="senoquant native bootstrap ") as directory:
+        with tempfile.TemporaryDirectory(prefix="senoquant uv setup ") as directory:
             checkout = Path(directory)
             scripts = checkout / "scripts" / "development"
             scripts.mkdir(parents=True)
-            for name in ("setup_linux.sh", "setup_macos.sh"):
-                (scripts / name).write_text(
-                    (REPOSITORY_ROOT / "scripts" / "development" / name).read_text(
-                        encoding="utf-8",
-                    ), encoding="utf-8", newline="\n",
-                )
-            shutil.copy2(REPOSITORY_ROOT / "constraints.txt", checkout / "constraints.txt")
-            test_bin = checkout / "test-bin"
-            test_bin.mkdir()
-            stubs = {
+            stubs = checkout / "test-bin"
+            stubs.mkdir()
+            for name, source in {
                 "uname": """#!/usr/bin/env bash
 case "$1" in
-    -s) printf '%s\n' "$SENOQUANT_TEST_OS" ;;
-    -m) printf 'arm64\n' ;;
+    -s) printf '%s\\n' "$SENOQUANT_TEST_OS" ;;
+    -m) printf '%s\\n' "$SENOQUANT_TEST_ARCH" ;;
     *) exit 17 ;;
 esac
 """,
-                "conda": r"""#!/usr/bin/env bash
-printf '%s\0' "$@" >> "$SENOQUANT_TEST_LOG"
-printf '\0' >> "$SENOQUANT_TEST_LOG"
-if [[ "${@: -1}" == --version ]]; then
-    exit "$SENOQUANT_TEST_PROBE_EXIT"
-fi
-if [[ "$SENOQUANT_TEST_FAIL" == native && "$1" != run ]] ||
-   [[ "$SENOQUANT_TEST_FAIL" == pip && " $* " == *" --upgrade "* ]]; then
+                "uv": """#!/usr/bin/env bash
+printf '%s: %s\\n' "$UV_PROJECT_ENVIRONMENT" "$*" >> setup.log
+if [[ "$SENOQUANT_TEST_FAIL" == true && "$1" == sync ]]; then
     exit 17
 fi
 """,
-            }
-            for name, source in stubs.items():
-                executable = test_bin / name
+            }.items():
+                executable = stubs / name
                 executable.write_text(source, encoding="utf-8", newline="\n")
                 executable.chmod(0o755)
-            for system, name in (("Linux", "setup_linux.sh"), ("Darwin", "setup_macos.sh")):
-                for exists in (False, True):
-                    for failure_stage in ("", "native", "pip"):
-                        with self.subTest(system=system, exists=exists, failure_stage=failure_stage):
-                            log = checkout / "calls.bin"
-                            log.unlink(missing_ok=True)
-                            environment = dict(
-                                os.environ, SENOQUANT_TEST_OS=system,
-                                SENOQUANT_TEST_LOG="calls.bin",
-                                SENOQUANT_TEST_PROBE_EXIT="0" if exists else "17",
-                                SENOQUANT_TEST_FAIL=failure_stage,
+
+            for system, arch, name in (
+                ("Linux", "x86_64", "setup_linux.sh"),
+                ("Darwin", "arm64", "setup_macos.sh"),
+            ):
+                script = scripts / name
+                script.write_text(
+                    (REPOSITORY_ROOT / "scripts" / "development" / name).read_text(encoding="utf-8"),
+                    encoding="utf-8", newline="\n",
+                )
+                for fail_sync in (False, True):
+                    with self.subTest(system=system, fail_sync=fail_sync):
+                        log = checkout / "setup.log"
+                        log.unlink(missing_ok=True)
+                        environment = dict(
+                            os.environ, SENOQUANT_TEST_OS=system, SENOQUANT_TEST_ARCH=arch,
+                            SENOQUANT_TEST_FAIL=str(fail_sync).lower(),
+                        )
+                        environment.pop("BASH_ENV", None)
+                        result = subprocess.run(
+                            [bash, "-c", 'unset -f uv uname; '
+                             'export PATH="$PWD/test-bin:$PATH"; exec bash "$1" .custom-venv',
+                             "setup-test", f"scripts/development/{name}"],
+                            cwd=checkout, env=environment, capture_output=True, text=True,
+                        )
+                        self.assertEqual(result.returncode, 17 if fail_sync else 0,
+                                         result.stdout + result.stderr)
+                        expected_calls = [".custom-venv: sync --locked --managed-python --system-certs"]
+                        if not fail_sync:
+                            expected_calls.append(
+                                ".custom-venv: run --no-sync python scripts/development/runtime/check_java.py"
                             )
-                            environment.pop("BASH_ENV", None)
-                            result = subprocess.run(
-                                [bash, "-c", 'unset -f conda uname; '
-                                 'export PATH="$PWD/test-bin:$PATH"; exec bash "$1"',
-                                 "bootstrap-test", f"scripts/development/{name}"],
-                                cwd=checkout, env=environment, capture_output=True, text=True,
-                            )
-                            calls = [
-                                entry.decode().split("\0")
-                                for entry in log.read_bytes().split(b"\0\0") if entry
-                            ]
-                            native_calls = [c for c in calls if c[0] in {"create", "install"}]
-                            self.assertEqual(len(native_calls), 1)
-                            self.assertEqual(native_calls[0][0], "install" if exists else "create")
-                            for requirement in BOOTSTRAP_SECURITY_PACKAGES:
-                                self.assertIn(requirement, native_calls[0])
-                            pip_calls = [c for c in calls if "python" in c and "pip" in c]
-                            dependency_calls = [c for c in calls if "--editable" in c]
-                            self.assertEqual(result.returncode, 17 if failure_stage else 0,
-                                             result.stdout + result.stderr)
-                            if failure_stage == "native":
-                                self.assertEqual(pip_calls, [])
-                            else:
-                                self.assertLess(calls.index(native_calls[0]), calls.index(pip_calls[0]))
-                            if failure_stage:
-                                self.assertFalse(any(c[-1] == "uv" for c in pip_calls))
-                                self.assertEqual(dependency_calls, [])
-                            else:
-                                self.assertEqual(len(dependency_calls), 1)
+                        self.assertEqual(log.read_text().splitlines(), expected_calls)
 
-    def test_development_setup_scripts_install_editable_package(self) -> None:
-        for script_name in (
-            "setup_linux.sh",
-            "setup_macos.sh",
-            "setup_windows.ps1",
-        ):
-            with self.subTest(script_name=script_name):
-                script = (
-                    REPOSITORY_ROOT / "scripts" / "development" / script_name
-                ).read_text(encoding="utf-8")
-
-                self.assertIn("senoquant-dev", script)
-                self.assertIn("python=3.11", script)
-                self.assertIn("requirements-test.txt", script)
-                self.assertIn("napari[all]", script)
-                self.assertIn("editable", script)
-                if script_name == "setup_windows.ps1":
-                    self.assertIn('@("--platform", "win-64")', script)
-
-    def test_native_launchers_keep_models_in_managed_environment(self) -> None:
+    def test_native_launchers_use_the_shared_runtime(self) -> None:
         windows_launcher = (WINDOWS_INSTALLER / "launch_senoquant.ps1").read_text(
             encoding="utf-8"
         )
@@ -323,11 +236,5 @@ fi
             encoding="utf-8"
         )
 
-        self.assertIn(
-            '$env:SENOQUANT_MODEL_DIR = Join-Path $envDir "models"',
-            windows_launcher,
-        )
-        self.assertIn(
-            'export SENOQUANT_MODEL_DIR="${ENV_DIR}/models"',
-            macos_launcher,
-        )
+        self.assertIn("Invoke-SenoQuantRuntime -AppDir $PSScriptRoot -Mode launch", windows_launcher)
+        self.assertIn('"${RESOURCES_DIR}/post_install.sh" "${RESOURCES_DIR}" launch', macos_launcher)

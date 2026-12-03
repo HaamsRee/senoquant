@@ -2,24 +2,30 @@ name: Build macOS Installer
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/macos-installer.yml'
+      - 'installer/**'
+      - 'scripts/development/runtime/**'
+      - 'constraints.txt'
+      - 'pyproject.toml'
+      - '.python-version'
   release:
     types: [published]
 
 jobs:
   build-installer:
-    runs-on: macos-latest
+    runs-on: macos-15
+    env:
+      UV_SYSTEM_CERTS: 'true'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
-          python-version: '3.11'
-
-      - name: Install build tools
-        run: |
-          python -m pip install --upgrade pip
-          pip install build
+          version: '0.13.5'
+          enable-cache: true
 
       - name: Install icon conversion tools
         run: brew install librsvg
@@ -31,6 +37,19 @@ jobs:
         run: |
           ls -lh dist/macos-installer/SenoQuant-Installer.pkg
           pkgutil --check-signature dist/macos-installer/SenoQuant-Installer.pkg || true
+
+      - name: Smoke-test the packaged runtime on Apple Silicon
+        run: |
+          expanded="$RUNNER_TEMP/SenoQuant expanded package"
+          pkgutil --expand-full dist/macos-installer/SenoQuant-Installer.pkg "$expanded"
+          app=$(find "$expanded" -type d -name SenoQuant.app -print)
+          resources="$app/Contents/Resources"
+          support="$HOME/Library/Application Support/SenoQuant"
+          test -x "$app/Contents/MacOS/launch_senoquant.sh"
+          "$resources/post_install.sh" "$resources"
+          receipt=$(cat "$support/runtime/active")
+          "$resources/post_install.sh" "$resources"
+          test "$(cat "$support/runtime/active")" = "$receipt"
 
       - name: Upload PKG
         uses: actions/upload-artifact@v4

@@ -120,13 +120,11 @@ Recommended test updates:
 - Export behavior: add tests under `tests/senoquant/tabs/quantification/features/`.
 - Batch settings-bundle round-trip: `tests/senoquant/tabs/batch/test_config.py`.
 
-## Built-in export patterns (consolidated reference columns)
-
-This section replaces the old standalone marker cross-reference document.
+## Built-in export patterns
 
 ### Markers export
 
-`src/senoquant/tabs/quantification/features/marker/export.py` currently writes:
+`src/senoquant/tabs/quantification/features/marker/export.py` writes:
 
 - One table per selected segmentation: `<segmentation>.csv|xlsx`.
 - Marker feature postprocessing may also add `merged_wide.csv|xlsx` when
@@ -147,8 +145,7 @@ Reference columns added in marker rows:
 
 ### Spots export
 
-`src/senoquant/tabs/quantification/features/spots/export.py` currently writes,
-depending on segmentation availability:
+`src/senoquant/tabs/quantification/features/spots/export.py` chooses its tables based on whether the feature includes a valid segmentation:
 
 - With one or more valid segmentations:
   - `<segmentation>_cells.csv|xlsx`.

@@ -53,6 +53,7 @@ dependencies = [
   "bioio-sldy>=1.4.0",
   "bioio-tifffile>=1.3.0",
   "scyjava>=1.12.0",
+  "filelock==3.29.0",
   "numpy>=1.23,<=1.26.4",
   "pandas>=2.0",
   "cellpose==4.0.8",
@@ -158,3 +159,46 @@ namespaces = false
 
 [tool.setuptools.exclude-package-data]
 "*" = ["*.pyc", "__pycache__/*", ".DS_Store"]
+
+[dependency-groups]
+test = [
+    "pip-system-certs",
+    "filelock==3.29.0",
+    "pytest==9.1.1",
+    "pytest-cov==7.1.0",
+    "numpy==1.26.4",
+    "scipy",
+    "scikit-image",
+    "pandas",
+    "matplotlib==3.10.9",
+    "umap-learn",
+    "igraph",
+    "leidenalg",
+    "jsonschema",
+    "PyWavelets",
+    "pathvalidate",
+    "openpyxl",
+    "dask[array]",
+    "dask[distributed]",
+]
+dev = [{ include-group = "test" }, "cjdk==0.5.0", "napari[all]"]
+docs = [
+    "mkdocs>=1.6,<2",
+    "mkdocs-material>=9.5,<10",
+    "mkdocstrings[python]>=0.26,<2",
+    "mike>=2.1,<3",
+]
+
+[tool.uv]
+required-version = "==0.13.5"
+environments = [
+    "python_version == '3.11' and sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "python_version == '3.11' and sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "python_version == '3.11' and sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+build-constraint-dependencies = ["setuptools==84.0.0", "wheel==0.47.0"]

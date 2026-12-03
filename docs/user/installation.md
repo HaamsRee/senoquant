@@ -8,20 +8,20 @@ Before installing, make sure your system meets these requirements:
 
 - A 64-bit operating system.
 - A stable internet connection for first-time setup and model downloads.
-- Enough free disk space for the Python environment, dependencies, and cached models (several GB).
+- Several GB of free disk space for SenoQuant and its downloaded models.
 
 ### Platform support
 
-- **Windows installer**: x64 Windows, plus Windows ARM64 through x64 emulation on Windows 11 24H2 or later.
+- **Windows installer** supports x64 Windows. On PCs with an ARM processor, use Windows 11 24H2 or later.
 - **macOS installer**: Apple Silicon Macs running macOS 14 or later, using native `arm64`. Intel Macs and Rosetta are unsupported.
-- **Linux**: Installer support is under construction.
+- **Linux x86_64**: Use the [manual uv installation](#manual-installation).
 
-### Runtime notes
+### Python and graphics
 
 - **Manual installs** require Python 3.11.
 - **Windows** can use GPU acceleration when a compatible PyTorch/CUDA setup is available.
-- **Windows ARM64** uses CPU inference through the emulated x64 runtime; CUDA and NPU acceleration are not enabled.
-- **Apple Silicon Macs** can use MPS acceleration.
+- **Windows PCs with ARM processors** use the CPU for analysis.
+- **Apple Silicon** acceleration depends on the model. For example, Cellpose can use MPS when available.
 
 ### Recommended hardware
 
@@ -47,23 +47,26 @@ Reference build targets:
 
 ### Windows
 
-The **Windows installer** is the easiest and most reliable way to install SenoQuant on Windows.
+#### Install
 
-1. Download the **Windows installer** (`.exe`) from the [latest GitHub Release](https://github.com/HaamsRee/senoquant/releases).
-2. Run the installer and choose an install location (user profile locations like LocalAppData are recommended).
-3. After installation completes, launch **SenoQuant** from the Start Menu or the desktop icon.
+1. Download **SenoQuant-Installer.exe** from the [latest GitHub release](https://github.com/HaamsRee/senoquant/releases).
+2. Open the installer and follow the prompts.
+3. Watch progress in the installer window. Select **Show details** to see what setup is doing.
+4. When setup succeeds, select **Launch SenoQuant**. To open it later, use the Start menu or double-click the SenoQuant desktop icon if you chose **Create a desktop icon** during setup.
 
-> **Note:** The installer sets up a dedicated conda environment and installs GPU-enabled PyTorch where available. This avoids the common issue where `pip` installs CPU-only PyTorch on Windows.
+#### If installation fails
 
-On Windows ARM64, the same installer detects the host architecture and installs an x64 CPU runtime. Windows 11 runs this environment through x64 emulation. Windows 11 24H2 (build 26100) or later is required; native ARM64, CUDA, and NPU execution are not currently supported.
-
-> The first launch of napari and the SenoQuant plugin will be slower as napari initializes. The first use of a model may also download several gigabytes from Hugging Face. The installer keeps these models in its managed environment. Subsequent uses are faster, while application upgrades clear the environment and download the models again when first used.
+If you see **SenoQuant setup incomplete**, select **Open log** to see what went wrong. Check your internet connection and free disk space, then run the installer again. If it fails again, include the log when you [report the issue](https://github.com/HaamsRee/senoquant/issues).
 
 #### Uninstall on Windows
 
-Close SenoQuant, then open **Settings > Apps > Installed apps**, find **SenoQuant**, and select **Uninstall**. The uninstaller removes the installer-managed Python environment, its dependencies and runtime-local models, the version marker, and the installation log.
+1. Close SenoQuant.
+2. Open **Settings > Apps > Installed apps**, find **SenoQuant**, and select **Uninstall**.
+3. Watch progress in the uninstall window. Select **Show details** to see what is being removed.
 
-The uninstaller does not remove datasets, analysis exports, settings stored outside the install directory, or caches shared with other applications. If SenoQuant's managed Python process is still running, uninstall stops and asks you to close it first.
+Uninstall removes SenoQuant and its downloaded models. It removes the install folder if it is empty. Images and analysis results you saved alongside the app or in other folders are kept.
+
+If you see **Removal incomplete**, select **Open log** for details. Close any SenoQuant windows that are still open, then try uninstalling again.
 
 ### macOS
 
@@ -74,18 +77,12 @@ The **macOS installer** provides a native PKG installer that sets up SenoQuant w
 3. The app installs to `~/Applications/SenoQuant.app`.
 4. Launch **SenoQuant** from Spotlight, Launchpad, or your Applications folder.
 
-> **Note:** On first launch, a Terminal window opens showing installation progress. The initial setup creates a Python environment and installs napari, PyTorch, and SenoQuant dependencies. This may take **5-10 minutes** depending on your internet connection. Subsequent launches will be much faster.
+> The first time you open SenoQuant, a Terminal window shows setup progress. Leave it open until SenoQuant starts. Setup may take **5–10 minutes**, depending on your internet connection.
 
-> The Python environment, downloaded models, and logs are stored in `~/Library/Application Support/SenoQuant/`, while the app bundle remains at `~/Applications/SenoQuant.app`. Application upgrades rebuild the environment and clear its downloaded models.
+> The Python environment, downloaded models, and logs are stored in `~/Library/Application Support/SenoQuant/`, while the app bundle remains at `~/Applications/SenoQuant.app`. Application upgrades retain downloaded models.
 
-**Architecture Support:** Apple Silicon Macs include MPS (Metal Performance Shaders) acceleration for improved performance.
+## Manual installation
 
-### Linux
+To install a published release on Windows, macOS, or Linux, follow the [manual uv instructions](../developer/installation.md#install-a-published-release). For a source checkout, use the [development setup scripts](../developer/installation.md#automated-development-setup).
 
-Under construction
-
-## Manual installation (conda/pip/uv)
-
-For manual installation using conda, pip, and uv—whether you're on Windows, macOS, Linux, or doing development work—see the [Installation guide in the Developer Guide](../developer/installation.md).
-
-> **Warning:** Manual installations via `pip`/`uv` may not pull a GPU-enabled PyTorch build on Windows. If you need GPU acceleration, use the Windows Installer above. Or, troubleshoot PyTorch installation manually by following the [official PyTorch instructions](https://pytorch.org/get-started/locally/).
+For CUDA acceleration on x64 Windows, use the [Windows installer](#windows) or select a CUDA build using the [PyTorch installation instructions](https://pytorch.org/get-started/locally/).

@@ -2,24 +2,30 @@ name: Build Windows Installer
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-installer.yml'
+      - 'installer/**'
+      - 'scripts/development/runtime/**'
+      - 'constraints.txt'
+      - 'pyproject.toml'
+      - '.python-version'
   release:
     types: [published]
 
 jobs:
   build-installer:
     runs-on: windows-latest
+    env:
+      UV_SYSTEM_CERTS: 'true'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
-          python-version: '3.11'
-
-      - name: Install build tools
-        run: |
-          python -m pip install --upgrade pip
-          pip install build
+          version: '0.13.5'
+          enable-cache: true
 
       - name: Install ImageMagick
         run: choco install imagemagick -y
@@ -29,23 +35,86 @@ jobs:
         run: .\installer\windows\build_windows_installer.ps1
 
       - name: Install Inno Setup
-        run: choco install innosetup -y
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $installDir = Join-Path $env:RUNNER_TEMP 'Inno Setup 6'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') {
+              throw 'Inno Setup download failed checksum verification.'
+          }
+          $result = Start-Process -FilePath $setup -ArgumentList @(
+              '/CURRENTUSER', '/PORTABLE=1', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`""
+          ) -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw "Inno Setup installation failed ($($result.ExitCode))." }
 
       - name: Build installer
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $iscc = Join-Path $env:RUNNER_TEMP 'Inno Setup 6\ISCC.exe'
           & $iscc .\installer\windows\senoquant.iss
+
+      - name: Test native setup and removal error handling
+        shell: pwsh
+        run: |
+          $env:SENOQUANT_ISCC = Join-Path $env:RUNNER_TEMP 'Inno Setup 6\ISCC.exe'
+          $pythonVersion = (Get-Content .python-version -Raw).Trim()
+          uv run --no-project --isolated --managed-python --python $pythonVersion python tests/installer/test_windows_installer_ui.py
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: senoquant-windows-installer
           path: installer/windows/Output/SenoQuant-Installer.exe
+
+  smoke-installer:
+    needs: build-installer
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: senoquant-windows-installer
+
+      - name: Smoke-test the installer and uninstaller
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'SenoQuant smoke test'
+          $log = Join-Path $env:RUNNER_TEMP 'senoquant-installer.log'
+          $setup = '.\SenoQuant-Installer.exe'
+          $result = Start-Process -FilePath $setup -ArgumentList @(
+              '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', '/NOTASKS', "/DIR=`"$app`"", "/LOG=`"$log`""
+          ) -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -ne 0 -or !(Test-Path -LiteralPath "$app\runtime\active")) {
+              Get-Content -LiteralPath $log -Tail 40 -ErrorAction SilentlyContinue
+              Get-Content -LiteralPath "$app\post_install.log" -Tail 60 -ErrorAction SilentlyContinue
+              throw 'Installer did not provision a verified runtime.'
+          }
+          Set-Content -LiteralPath "$app\user-data.txt" -Value 'preserve during uninstall'
+          $result = Start-Process -FilePath "$app\unins000.exe" -ArgumentList @(
+              '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          ) -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -ne 0 -or (Test-Path -LiteralPath "$app\runtime") -or
+              !(Test-Path -LiteralPath "$app\user-data.txt")) {
+              throw 'Uninstall did not clean only installer-owned data.'
+          }
+
+  publish-installer:
+    if: github.event_name == 'release'
+    needs: smoke-installer
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: senoquant-windows-installer
       - name: Upload to Release
-        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v1
         with:
-          files: installer/windows/Output/SenoQuant-Installer.exe
+          files: SenoQuant-Installer.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

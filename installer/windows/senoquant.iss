@@ -8,6 +8,7 @@
 #define AppExe "launch_senoquant.bat"
 #define SourceDir "..\\..\\dist\\windows-installer\\senoquant"
 #define AppIcon AddBackslash(SourceDir) + "senoquant_icon.ico"
+#define PythonUninstallDirsPath SourcePath + "\..\..\dist\windows-installer\windows-python-uninstall-dirs.iss"
 
 [Setup]
 AppId={{1e18d802-2989-4c2f-8df5-66ecb8679233}}
@@ -27,6 +28,10 @@ Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
 
+[Dirs]
+Name: "{app}"; Flags: uninsalwaysuninstall
+#include PythonUninstallDirsPath
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -37,13 +42,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; IconFilename: "{a
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop icon"; GroupDescription: "Additional icons:"
 
-[Run]
-Filename: "powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\post_install.ps1"" ""{app}"" ""{#AppVersion}"""; Flags: waituntilterminated; StatusMsg: "Setting up SenoQuant environment..."
-
 [UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -AppDir ""{app}"""; Flags: waituntilterminated runhidden skipifdoesntexist logoutput; RunOnceId: "SenoQuantRuntimeCleanup"
+; The UI hook owns cleanup. Supersede any legacy command in an upgrade's uninstall log.
+Filename: "{cmd}"; Parameters: "/D /C exit /B 0"; Flags: waituntilterminated runhidden; RunOnceId: "SenoQuantRuntimeCleanup"
 
 [Code]
+#include "progress_ui.iss"
+
 function IsProgramFilesPath(const Path: string): Boolean;
 var
 	pf: string;
@@ -69,36 +74,5 @@ begin
 				MB_OK
 			);
 		end;
-	end;
-end;
-
-function InitializeUninstall(): Boolean;
-var
-	resultCode: Integer;
-	scriptPath: string;
-	parameters: string;
-begin
-	Result := True;
-	scriptPath := ExpandConstant('{app}\uninstall.ps1');
-	if not FileExists(scriptPath) then
-		exit;
-
-	parameters := '-NoProfile -ExecutionPolicy Bypass -File "' + scriptPath +
-		'" -AppDir "' + ExpandConstant('{app}') + '" -CheckOnly';
-	if Exec(
-		ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-		parameters,
-		'',
-		SW_HIDE,
-		ewWaitUntilTerminated,
-		resultCode
-	) and (resultCode = 20) then
-	begin
-		MsgBox(
-			'SenoQuant is still running. Close it before uninstalling.',
-			mbError,
-			MB_OK
-		);
-		Result := False;
 	end;
 end;

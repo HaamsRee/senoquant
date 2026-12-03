@@ -12,33 +12,26 @@ native installers for Windows and macOS.
 
 ## Native installers
 
-SenoQuant provides native installers that bundle the application with all dependencies:
+The native installers bundle uv, the SenoQuant wheel, and hash-checked runtime dependency manifests.
 
-- **Windows**: Inno Setup-based `.exe` installer (see [Installers documentation](installer.md#windows-installer)).
-- **macOS**: PKG installer targeting `~/Applications` (see [Installers documentation](installer.md#macos-installer)).
+- **Windows.** The Inno Setup `.exe` includes pinned x64 Python and the Visual C++ runtime. Setup installs the Python dependencies and provisions OpenJDK 21. [Windows installer](installer.md#windows-installer)
+- **macOS.** The Apple Silicon `.pkg` installs the app in `~/Applications`. First launch provisions pinned Python, its dependencies, and OpenJDK 21. [macOS installer](installer.md#macos-installer)
 
-Both installers:
-
-- Include a micromamba-based Python 3.11 environment.
-- Install napari, PyTorch, and SenoQuant on first launch.
-- Are built automatically via GitHub Actions and attached to releases.
+GitHub Actions builds and smoke-tests both installers before attaching them to releases.
 
 ## StarDist extension
 
 Source for the compiled extension lives in `stardist_ext/`.
-The extension is published to PyPI as `senoquant-stardist-ext`.
-To build the wheel locally (for development or custom builds):
+The extension publishes CPython 3.11 and 3.12 wheels on PyPI. The documented SenoQuant development and installer workflows use Python 3.11. [StarDist extension release files](https://pypi.org/project/senoquant-stardist-ext/0.1.4/#files)
+
+With a C/C++ compiler available, build the extension from the repository root and install the wheel into the development environment. In the install command, replace `WHEEL_FILENAME` with the generated filename.
 
 ```bash
-pip install -U scikit-build-core
-pip wheel ./stardist_ext -w ./wheelhouse
+uv build --wheel --out-dir wheelhouse ./stardist_ext
+uv pip install --python .venv ./wheelhouse/WHEEL_FILENAME
 ```
 
-Install the generated wheel:
-
-```bash
-pip install ./wheelhouse/senoquant_stardist_ext-*.whl
-```
+Use `uv run --no-sync` to test the local wheel in `.venv`.
 
 The main package depends on `senoquant-stardist-ext`, so distribution
 pipelines should ensure wheels are built for target platforms and uploaded

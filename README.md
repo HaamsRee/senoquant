@@ -2,8 +2,8 @@
 
 ![tests](https://github.com/HaamsRee/senoquant/actions/workflows/tests.yml/badge.svg)
 [![PyPI version](https://badge.fury.io/py/senoquant.svg)](https://badge.fury.io/py/senoquant)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/)
+[![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://opensource.org/license/BSD-3-Clause)
 
 SenoQuant is a versatile [napari](https://napari.org/stable/index.html) plugin designed for comprehensive, accurate,
 and unbiased spatial quantification and prediction of senescence markers
@@ -19,10 +19,10 @@ Watch the tutorial for a guided walkthrough of the main workflow:
 
 ## Features
 
-- Read microscopy formats via BioIO, including OME-TIFF, OME-ZARR, ND2, LIF, CZI, and more.
+- Read microscopy formats via BioIO, including OME-TIFF, ND2, LIF, and CZI.
 - Segment nuclei and cytoplasm with built-in models, including StarDist, Cellpose SAM, and morphological operations.
 - Detect punctate spots with built-in detectors.
-- Run prediction models for senescence-associated feature maps in a dedicated Prediction tab (includes `demo_model` placeholder).
+- Run custom prediction models in the Prediction tab. The bundled `demo_model` shows how to provide controls and return a napari layer.
 - Discover and download compatible SenNet datasets from the SenNet Portal tab.
 - Quantify marker intensity, morphology, spot counts, and spot colocalization.
 - Generate visualization outputs from quantification tables (Spatial Plot, UMAP, Double Expression, and Neighborhood Enrichment).
@@ -47,15 +47,13 @@ The macOS installer supports native Apple Silicon (`arm64`) only. Intel Macs and
 
 #### Linux
 
-Installer support for Linux is under construction.
+Use the [manual uv installation](#manual-installation) on Linux.
 
-> **Note 1:** The installer may trigger security warnings on macOS and Windows (especially when using Microsoft Edge). This is expected for open-source software distributed outside of official app stores. Follow the system prompts to allow installation. On Windows, you may need to click "More info" and then "Run anyway" on the warning popup. On macOS, when you see the warning that "Apple could not verify...," click "Done" to dismiss, then go to System Settings > Privacy & Security and click "Open Anyway" for the SenoQuant installer.
-
-> **Note 2:** In some corporate environments, security policies may block the installer's access to folders or the Internet. If you encounter issues, try running the installer with administrator privileges (right-click > "Run as administrator" on Windows) and ensure that your firewall allows the installer to access the Internet to download dependencies.
+Download installers from the project's GitHub Releases page. The Windows installer runs under your account and defaults to `%LOCALAPPDATA%\SenoQuant`. Setup needs internet access to download dependencies. If your organization blocks the installer or its downloads, contact your IT administrator.
 
 ### Manual installation
 
-For conda/pip/uv setup, see the [developer installation guide](https://haamsree.github.io/senoquant/latest/developer/installation/).
+To install a published release with uv, follow the manual steps in the [installation guide](https://haamsree.github.io/senoquant/latest/developer/installation/).
 
 ## Quick start
 
@@ -84,7 +82,7 @@ Full documentation is available at [https://haamsree.github.io/senoquant/](https
 
 ## Development
 
-See the [contributing guide](https://haamsree.github.io/senoquant/latest/developer/contributing/) for development setup instructions.
+For the locked uv development environment, see the [contributing guide](https://haamsree.github.io/senoquant/latest/developer/contributing/).
 
 ## How to cite
 
@@ -99,5 +97,5 @@ SenoQuant builds on and integrates excellent open-source projects.
 - [napari](https://napari.org/).
 - [StarDist](https://github.com/stardist/stardist).
 - [Cellpose](https://github.com/MouseLand/cellpose).
-- [U-FISH](https://github.com/UFISH-Team/U-FISH).
+- [U-FISH](https://github.com/u-science-lab/U-FISH).
 - [BioIO](https://github.com/bioio-devs/bioio).

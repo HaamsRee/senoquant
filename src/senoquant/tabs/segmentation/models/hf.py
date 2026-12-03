@@ -20,6 +20,7 @@ def _resolve_repo_id(default_repo: str) -> str:
 
 
 DEFAULT_REPO_ID = "HaamsRee/senoquant-models"
+DEFAULT_MODEL_REVISION = "6fb2fa5c7cde4d174a25be4e2f560b35685ff437"
 MODEL_CACHE_ENV = "SENOQUANT_MODEL_DIR"
 
 
@@ -62,6 +63,8 @@ def ensure_hf_model(
         raise RuntimeError(message)
 
     resolved_repo = _resolve_repo_id(repo_id)
+    if revision is None and resolved_repo == DEFAULT_REPO_ID:
+        revision = DEFAULT_MODEL_REVISION
     cache_dir = os.environ.get(MODEL_CACHE_ENV, "").strip() or None
     path = hf_hub_download(
         repo_id=resolved_repo,

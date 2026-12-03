@@ -39,7 +39,7 @@ Creates a Points layer named `{labels_A}_{labels_B}_colocalization` with yellow 
 | Detector | Algorithm | Description |
 | --- | --- | --- |
 | `rmp` | Rotational Morphological Processing (RMP) | Spot extraction with rotating images and thin structuring elements. Compatible with 2D and 3D images. |
-| `ufish` | [U-FISH](https://github.com/UFISH-Team/U-FISH/tree/main) | Spot extraction with a compact deep learning model for 2D and 3D images. |
+| `ufish` | [U-FISH](https://github.com/u-science-lab/U-FISH) | Spot extraction with a compact deep learning model for 2D and 3D images. |
 
 ## Output layers
 

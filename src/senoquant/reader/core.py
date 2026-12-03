@@ -16,10 +16,7 @@ import tempfile
 from typing import Callable, Iterable
 from urllib.parse import unquote, urlparse
 
-try:
-    from bioio_base.exceptions import UnsupportedFileFormatError
-except Exception:  # pragma: no cover - optional dependency
-    UnsupportedFileFormatError = Exception
+from senoquant.reader.bioformats_runtime import BioFormatsRuntimeError, ensure_bioformats
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -334,7 +331,7 @@ def _candidate_fast_reader_classes(path: str) -> tuple[object, ...]:
     return tuple(candidates)
 
 
-def _bioformats_reader_class_for_path(path: str):
+def _bioformats_reader_class_for_path(path: str, *, match_extension: bool = False):
     """Return BioFormats reader class matched from BioIO plugin registry."""
     plugins_by_extension = _plugins_by_extension()
     candidate_modules: list[str] = []
@@ -344,7 +341,7 @@ def _bioformats_reader_class_for_path(path: str):
             if not module_name:
                 continue
             candidate_modules.append(module_name)
-    if not candidate_modules:
+    if not candidate_modules and not match_extension:
         for plugin_entries in plugins_by_extension.values():
             for plugin_entry in plugin_entries:
                 module_name = _plugin_entry_module_name(plugin_entry)
@@ -369,9 +366,22 @@ def _open_bioimage_with_reader(path: str, reader, *, dask_tiles: bool = True):
     import bioio
 
     kwargs = {}
-    if dask_tiles and _is_bioformats_reader(reader):
-        kwargs["dask_tiles"] = True
+    if _is_bioformats_reader(reader):
+        ensure_bioformats()
+        if dask_tiles:
+            kwargs["dask_tiles"] = True
     return bioio.BioImage(path, reader=reader, **kwargs)
+
+
+def _determine_reader(path: str):
+    from bioio import BioImage
+
+    # BioIO tests support by opening the file, so prepare Java before discovery.
+    if _bioformats_reader_class_for_path(path, match_extension=True) is not None:
+        ensure_bioformats()
+    plugin = BioImage.determine_plugin(path)
+    get_reader_class = getattr(getattr(plugin, "metadata", None), "get_reader", None)
+    return get_reader_class() if callable(get_reader_class) else plugin
 
 
 def _bioimage_reader_identity(image) -> str | None:
@@ -436,22 +446,20 @@ def get_reader(path: str | list[str]) -> Callable | None:
         _ensure_java_truststore()
     except Exception as exc:
         _LOGGER.debug("Failed to preconfigure Java truststore options.", exc_info=exc)
+    for reader in _candidate_fast_reader_classes(reader_path):
+        try:
+            if reader.is_supported_image(reader_path):
+                return _read_senoquant
+        except Exception:
+            _LOGGER.debug("Fast reader rejected %s", reader_path, exc_info=True)
     try:
-        plugin = bioio.BioImage.determine_plugin(reader_path)
-    except (
-        AttributeError,
-        ImportError,
-        ValueError,
-        RuntimeError,
-        FileNotFoundError,
-        OSError,
-        UnsupportedFileFormatError,
-        Exception,
-    ) as exc:
+        plugin = _determine_reader(reader_path)
+    except Exception as exc:
         _LOGGER.warning(
-            "get_reader failed to determine a BioIO plugin for %s (resolved to %s)",
+            "get_reader failed to determine a BioIO plugin for %s (resolved to %s): %s",
             path,
             reader_path,
+            exc,
             exc_info=exc,
         )
         return None
@@ -800,32 +808,7 @@ def _open_bioimage(path: str):
     _ensure_java_truststore()
     import bioio
 
-    detected_plugin = None
-    if hasattr(bioio.BioImage, "determine_plugin"):
-        try:
-            detected_plugin = bioio.BioImage.determine_plugin(path)
-        except Exception as exc:
-            _LOGGER.debug(
-                "Failed to determine preferred BioIO plugin for %s",
-                path,
-                exc_info=exc,
-            )
-
-    if detected_plugin is not None and not _is_bioformats_reader(detected_plugin):
-        try:
-            return _open_bioimage_with_reader(path, detected_plugin, dask_tiles=True)
-        except Exception as exc:
-            _LOGGER.debug(
-                "Detected non-BioFormats reader %s failed for %s",
-                _reader_identifier(detected_plugin) or "<unknown>",
-                path,
-                exc_info=exc,
-            )
-
-    detected_identifier = _reader_identifier(detected_plugin)
     for reader_class in _candidate_fast_reader_classes(path):
-        if _reader_identifier(reader_class) == detected_identifier:
-            continue
         try:
             image = _open_bioimage_with_reader(path, reader_class, dask_tiles=True)
             _LOGGER.info(
@@ -842,17 +825,14 @@ def _open_bioimage(path: str):
                 exc_info=exc,
             )
 
-    if detected_plugin is not None:
-        try:
-            return _open_bioimage_with_reader(path, detected_plugin, dask_tiles=True)
-        except Exception as exc:
-            _LOGGER.warning(
-                "Detected BioIO reader %s failed for %s; trying default auto reader.",
-                _reader_identifier(detected_plugin) or "<unknown>",
-                path,
-                exc_info=exc,
-            )
-
+    try:
+        reader_class = _determine_reader(path)
+        if reader_class is not None:
+            return _open_bioimage_with_reader(path, reader_class, dask_tiles=True)
+    except BioFormatsRuntimeError:
+        raise
+    except Exception:
+        _LOGGER.debug("Falling back to default BioIO reader for %s", path, exc_info=True)
     return bioio.BioImage(path)
 
 

@@ -8,25 +8,21 @@ This guide walks through the basic workflow for analyzing senescence markers in 
 
 - napari installed with SenoQuant.
 - System meets the [installation requirements](installation.md#system-requirements).
-- Multi-channel microscopy image (supported formats: `.tif`, `.czi`, `.lif`, `.nd2`, `.zarr`, etc.).
+- Multi-channel microscopy image in a [supported file format](data.md#supported-file-formats), such as `.ome.tiff`, `.czi`, `.lif`, or `.nd2`.
 - Channels containing: Nuclei, IF markers, and/or spots.
 
 ## Basic workflow
 
 ### 1. Launch napari and load image
 
-**If you used the Installer:**
+**If you used a native installer**
 
-- Launch **SenoQuant** from the Start Menu or the desktop icon.
+- On Windows, launch **SenoQuant** from the Start Menu or the desktop shortcut.
+- On macOS, open **SenoQuant** from Applications or Spotlight.
 
-**Manual installs (conda/uv):**
+**If you installed with uv**
 
-In your terminal, activate the conda environment where SenoQuant is installed and start napari:
-
-```bash
-conda activate senoquant
-napari --with senoquant
-```
+Use the [manual launch command](../developer/installation.md#launch-a-published-release) for a PyPI release or the [development launcher](../developer/installation.md#automated-development-setup) for a source checkout.
 
 **Load your image:**
 
@@ -102,17 +98,16 @@ If your image contains punctate spots (e.g., gH2AX, telomeres, FISH spots):
 
 ### 6. (Optional) Run a prediction model
 
-Use this tab for computer-vision models that predict senescence-associated
-feature layers.
+The bundled demo illustrates the prediction interface by multiplying image intensities.
 
 1. Switch to the **Prediction** tab.
-2. Select **Select model**: `demo_model` (current placeholder).
+2. Choose `demo_model` in **Select model**.
 3. In **Model interface**:
     - Select **Image layer**.
     - Set **Multiplier**.
 4. Click **Run**.
 
-**Output:** A new image layer named `<image layer>_demo_model`.
+**Output:** A new image layer named `<image layer>_demo_model`, containing the scaled intensities.
 
 ### 7. Configure quantification features
 

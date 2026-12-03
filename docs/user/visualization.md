@@ -8,14 +8,14 @@ The Visualization tab generates summary plots from quantification exports.
 
 **Controls:**
 
-- **Input folder** (browse field): Folder containing quantification tables (`.csv`, `.xlsx`, `.xls`).
-- **Extensions** (text field): File extensions to search for in the input folder.
+- **Input folder** (browse field) selects a folder containing quantification tables. The installed environment reads `.csv` and `.xlsx`. Reading `.xls` requires `xlrd`.
 
 **Behavior notes:**
 
-- SenoQuant reads the first matching table to discover marker columns.
-- Marker columns are detected from headers ending with `_mean_intensity`.
-- If a JSON file is present, threshold values are auto-loaded when possible.
+- If the folder contains multiple result tables, SenoQuant asks you to choose one for marker discovery. Plot handlers independently pick a table from the folder. Use a folder with one result table so the markers and plots come from the same data.
+- Marker names are taken from the part of a column name before `_mean_intensity`.
+- Marker discovery and plotting use a fixed list of file extensions. The **Extensions** field has no effect.
+- SenoQuant looks for a thresholds JSON in the input folder and loads matching threshold values when available.
 
 ### Marker selection and thresholding section
 

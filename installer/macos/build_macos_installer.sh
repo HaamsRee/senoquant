@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 if [ "$(uname -m)" != "arm64" ]; then
     echo "ERROR: SenoQuant requires native Apple Silicon macOS (arm64). Intel and Rosetta are unsupported." >&2
@@ -12,8 +12,6 @@ APP_DIR="${DIST_ROOT}/SenoQuant.app"
 CONTENTS_DIR="${APP_DIR}/Contents"
 MACOS_DIR="${CONTENTS_DIR}/MacOS"
 RESOURCES_DIR="${CONTENTS_DIR}/Resources"
-TOOLS_DIR="${RESOURCES_DIR}/tools"
-WHEEL_DIR="${RESOURCES_DIR}/wheels"
 
 echo "[SenoQuant] Building macOS installer..."
 
@@ -23,71 +21,13 @@ rm -rf "${APP_DIR}"
 # Create directory structure
 mkdir -p "${MACOS_DIR}"
 mkdir -p "${RESOURCES_DIR}"
-mkdir -p "${TOOLS_DIR}"
-mkdir -p "${WHEEL_DIR}"
 
-# Build wheel
-echo "[SenoQuant] Building wheel..."
-cd "${REPO_ROOT}"
-
-# Clear setuptools intermediates so removed files are not carried into wheels.
-rm -rf "${REPO_ROOT}/build" "${REPO_ROOT}/senoquant.egg-info"
-
-python -m pip install --upgrade pip --quiet
-python -m pip install --upgrade jsonschema --quiet
-python -m pip install build --quiet
-python -m build --wheel -o "${WHEEL_DIR}" 2>&1 | grep -v "SetuptoolsDeprecationWarning" | grep -v "License classifiers" | grep -v "See https://"
-
-# Get version from pyproject.toml
-VERSION=$(python -c "import tomllib; f=open('pyproject.toml','rb'); print(tomllib.load(f)['project']['version'])" 2>/dev/null || echo "1.0.0b14")
+# Build the SenoQuant wheel and assemble the pinned, native Apple Silicon payload.
+PYTHON_VERSION="$(cat "${REPO_ROOT}/.python-version")"
+uv run --isolated --no-project --managed-python --python "${PYTHON_VERSION}" --system-certs \
+    python "${REPO_ROOT}/installer/prepare_runtime.py" macos "${RESOURCES_DIR}"
+VERSION=$(/usr/bin/plutil -extract version raw -o - "${RESOURCES_DIR}/release.json")
 echo "[SenoQuant] Using version: ${VERSION}"
-
-MICROMAMBA_BIN="${TOOLS_DIR}/micromamba"
-download_micromamba() {
-    local ARCH="$1"
-    local OUTPUT_DIR="${TOOLS_DIR}/${ARCH}"
-    local OUTPUT_BIN="${OUTPUT_DIR}/micromamba"
-    local ARCH_WORK_DIR="${TOOLS_DIR}/extract-${ARCH}"
-
-    if [ -f "${OUTPUT_BIN}" ]; then
-        return 0
-    fi
-
-    echo "[SenoQuant] Downloading micromamba for ${ARCH}..."
-    local MICROMAMBA_URL="https://micro.mamba.pm/api/micromamba/${ARCH}/latest"
-    rm -rf "${ARCH_WORK_DIR}"
-    mkdir -p "${OUTPUT_DIR}"
-    mkdir -p "${ARCH_WORK_DIR}"
-    curl -fL "${MICROMAMBA_URL}" -o "${ARCH_WORK_DIR}/micromamba.tar.bz2"
-
-    # Extract micromamba
-    cd "${ARCH_WORK_DIR}"
-    tar -xjf micromamba.tar.bz2
-
-    # Find and move the binary
-    if [ -f "./bin/micromamba" ]; then
-        mv ./bin/micromamba "${OUTPUT_BIN}"
-    fi
-
-    rm -rf "${ARCH_WORK_DIR}"
-
-    if [ ! -f "${OUTPUT_BIN}" ]; then
-        echo "ERROR: micromamba binary not found after extracting ${ARCH}"
-        exit 1
-    fi
-
-    chmod +x "${OUTPUT_BIN}"
-    cd "${REPO_ROOT}"
-}
-
-download_micromamba "osx-arm64"
-
-# Keep the historical path populated for tooling that inspects the bundle.
-# Runtime setup uses the architecture-specific binaries above.
-if [ ! -f "${MICROMAMBA_BIN}" ]; then
-    cp "${TOOLS_DIR}/osx-arm64/micromamba" "${MICROMAMBA_BIN}"
-    chmod +x "${MICROMAMBA_BIN}"
-fi
 
 # Create icon from SVG
 ICON_SVG="${REPO_ROOT}/installer/senoquant_icon.svg"
@@ -151,8 +91,6 @@ fi
 echo "[SenoQuant] Copying launcher scripts..."
 cp "${REPO_ROOT}/installer/macos/launch_senoquant.sh" "${MACOS_DIR}/launch_senoquant.sh"
 cp "${REPO_ROOT}/installer/macos/post_install.sh" "${RESOURCES_DIR}/post_install.sh"
-cp "${REPO_ROOT}/constraints.txt" "${RESOURCES_DIR}/constraints.txt"
-cp "${REPO_ROOT}/installer/macos/environment.macos.yml" "${RESOURCES_DIR}/environment.macos.yml"
 
 chmod +x "${MACOS_DIR}/launch_senoquant.sh"
 chmod +x "${RESOURCES_DIR}/post_install.sh"

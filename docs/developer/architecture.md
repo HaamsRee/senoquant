@@ -47,7 +47,7 @@ uses a hybrid BioIO strategy. The reader:
 - Uses `dask_tiles=True` when BioFormats is used for pixel loading.
 - Extracts channel colors from OME metadata when available.
 - Falls back to a default colormap cycle when all channels have the same color.
-- Iterates scenes and channels to create napari layers.
+- Loads the first time point from each selected scene and creates a napari layer for each channel.
 
 ## Batch pipeline
 
@@ -88,12 +88,9 @@ The Settings tab uses `SettingsBackend` to read/write unified
 
 ### Cross-tab settings orchestration
 
-`SenoQuantWidget` instantiates all tab widgets. Settings currently receives
+`SenoQuantWidget` instantiates all tab widgets. Settings receives
 Segmentation, Spots, and Batch tab references and uses them to:
 
 - Export segmentation and spots configuration into `tab_settings`.
 - Export batch state into `batch_job`.
 - Restore those states when loading a bundle.
-
-Prediction, Quantification, and Visualization settings are currently not
-restored by the Settings tab.
