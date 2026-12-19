@@ -55,9 +55,32 @@ Method reference: [Rotational Morphological Processing for spot detection](https
 
 | Setting | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
-| **Spot diameter (px)** | int | 10 | 3 - 9999 | Expected spot diameter used by the extraction structuring element. |
-| **Auto threshold** | bool | true | n/a | Uses Otsu thresholding on the normalized response. |
-| **Manual threshold** | float | 0.50 | 0.0 - 1.0 | Fixed threshold when **Auto threshold** is off. Disabled when auto-thresholding is enabled. |
+| **Spot diameter (px)** | int | 6 | 3 - 9999 | Expected spot diameter used by the extraction structuring element. |
+| **Auto threshold** | bool | false | n/a | Uses Otsu thresholding on the normalized response. |
+| **Manual threshold** | float | 0.100 | 0.0 - 1.0 | Minimum normalized RMP response near a reference core, not raw intensity or a percentage of objects. Disabled when auto-thresholding is enabled. A value of 1 excludes all compact-mode seeds. |
+| **Exclude spot halos** | bool | true | n/a | Grow central lobes and reject supported optical-ring fragments. Disable to use the legacy spot-calling path. |
+| **3D compact cores** | bool | true | n/a | Use reference-supported compact 3D instances and shared parent-ring context. Requires **Exclude spot halos**; 2D inputs use the noncompact core path. |
+
+Compact mode uses measured image valleys to distinguish nearby lateral and axial
+signals; proximity to a brighter source alone does not decide rejection. A local
+maximum on a diffraction ring is not sufficient evidence of an independent spot.
+An above-threshold RMP response displaced by one axis-adjacent voxel can support
+only its uniquely nearest measured reference peak, not a neighboring peak.
+
+**Stack-end exclusion:** in 3D compact mode, an identity whose first occupied
+slice lies in the final two Z planes is removed. An earlier identity keeps its
+valid terminal tail. This is an explicit exclusion policy, not proof that an
+edge source is a duplicate: genuine spots beginning there are also excluded,
+and stacks containing only one or two Z planes produce no compact detections.
+
+Saved settings can override these defaults. After changing settings, rerun
+detection and inspect only the newest labels layer: older labels are not
+automatically replaced. These detector options do not apply DAPI gating;
+colocalization is a separate workflow.
+
+Synthetic regressions and selected native-volume controls cover ring fragments,
+dim neighbors, close pairs and axial identities, but are not exhaustive
+biological ground truth. See the [validation notes](../developer/rmp-spot-detection-validation.md).
 
 RMP simplifications:
 - Angle spacing is fixed internally to `5` degrees.

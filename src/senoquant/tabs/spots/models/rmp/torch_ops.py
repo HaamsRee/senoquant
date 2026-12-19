@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Iterable
+import os
 
 import numpy as np
 
@@ -90,7 +91,8 @@ def _grayscale_opening_tensor(
     kx = min(max(1, int(kernel_shape[1])), max(1, img_w))
     pad_y = ky // 2
     pad_x = kx // 2
-    pad = (pad_x, pad_x, pad_y, pad_y)
+    pad = (pad_x, kx - 1 - pad_x, pad_y, ky - 1 - pad_y)
+    inverse_pad = (kx - 1 - pad_x, pad_x, ky - 1 - pad_y, pad_y)
 
     # Erosion via pooling uses the min-over-window identity:
     # min(x) == -max(-x). Missing the inner negation flips morphology behavior.
@@ -100,7 +102,7 @@ def _grayscale_opening_tensor(
         stride=1,
     )
     opened = F.max_pool2d(
-        F.pad(eroded, pad, mode="reflect"),
+        F.pad(eroded, inverse_pad, mode="reflect"),
         kernel_size=(ky, kx),
         stride=1,
     )
@@ -135,34 +137,108 @@ def _pad_tensor_for_rotation(
     return padded, (rows_to_pad, cols_to_pad)
 
 
+def _auto_orientation_batch(device: "torch.device", padded: "torch.Tensor", n_angles: int) -> int:
+    """Choose an execution-only orientation batch from current accelerator headroom."""
+    if device.type != "cuda" or torch is None:
+        return 1
+    try:
+        free_bytes, _total = torch.cuda.mem_get_info(device)
+        # A rotated angle needs grids plus several float feature maps. Use a
+        # deliberately conservative multiplier and at most 8 orientations.
+        pixels = max(1, int(padded.shape[-2]) * int(padded.shape[-1]))
+        approx_per_angle = pixels * 4 * 8
+        batch = max(1, int((free_bytes * 0.30) // max(approx_per_angle, 1)))
+        # Full-resolution benchmark: single orientations avoid costly batch
+        # reductions and outperform larger groups on this workstation.
+        # Keep an explicit execution-only override for other accelerators.
+        try:
+            requested = max(1, int(os.environ.get("SENOQUANT_RMP_ORIENTATION_BATCH", "1")))
+        except ValueError:
+            requested = 1
+        return max(1, min(requested, 8, n_angles, batch))
+    except Exception:
+        return 1
+
+
+def _rotate_single_to_angles(image: "torch.Tensor", angles: list[float]) -> "torch.Tensor":
+    """Rotate one [1,1,H,W] tensor to an orientation batch [A,1,H,W]."""
+    _ensure_torch_available()
+    assert torch is not None and F is not None
+    height = float(image.shape[-2])
+    width = float(image.shape[-1])
+    hw_ratio = height / width if width > 0 else 1.0
+    wh_ratio = width / height if height > 0 else 1.0
+    theta_rows = []
+    for angle in angles:
+        radians = np.deg2rad(float(angle))
+        cos_v = float(np.cos(radians)); sin_v = float(np.sin(radians))
+        theta_rows.append([[cos_v, -sin_v * hw_ratio, 0.0],
+                           [sin_v * wh_ratio, cos_v, 0.0]])
+    theta = torch.tensor(theta_rows, dtype=image.dtype, device=image.device)
+    expanded = image.expand(len(angles), -1, -1, -1)
+    grid = F.affine_grid(theta, tuple(expanded.shape), align_corners=False)
+    return F.grid_sample(expanded, grid, mode="bilinear",
+                         padding_mode="reflection", align_corners=False)
+
+
+def _rotate_angle_batch(images: "torch.Tensor", angles: list[float]) -> "torch.Tensor":
+    """Rotate [A,1,H,W], one inverse angle per batch element."""
+    _ensure_torch_available()
+    assert torch is not None and F is not None
+    height = float(images.shape[-2]); width = float(images.shape[-1])
+    hw_ratio = height / width if width > 0 else 1.0
+    wh_ratio = width / height if height > 0 else 1.0
+    theta_rows = []
+    for angle in angles:
+        radians = np.deg2rad(float(angle))
+        cos_v = float(np.cos(radians)); sin_v = float(np.sin(radians))
+        theta_rows.append([[cos_v, -sin_v * hw_ratio, 0.0],
+                           [sin_v * wh_ratio, cos_v, 0.0]])
+    theta = torch.tensor(theta_rows, dtype=images.dtype, device=images.device)
+    grid = F.affine_grid(theta, tuple(images.shape), align_corners=False)
+    return F.grid_sample(images, grid, mode="bilinear",
+                         padding_mode="reflection", align_corners=False)
+
+
 def _rmp_opening(
     input_image: Array2D,
     structuring_element: KernelShape | Array2D,
     rotation_angles: Iterable[int],
 ) -> Array2D:
-    """Perform the RMP opening on an image."""
+    """Perform RMP opening with hardware-adaptive orientation micro-batching.
+
+    Scientific parameters are unchanged: every configured angle is evaluated
+    independently with the same rotation/opening/inverse-rotation operations;
+    only execution grouping and the running max reduction are optimized.
+    """
     device = _torch_device()
     tensor = _to_image_tensor(np.asarray(input_image, dtype=np.float32), device=device)
     padded, (newy, newx) = _pad_tensor_for_rotation(tensor)
     kernel_shape = _kernel_shape(structuring_element)
-
-    rotated_images = [_rotate_tensor(padded, angle) for angle in rotation_angles]
-    opened_images = [
-        _grayscale_opening_tensor(image, kernel_shape) for image in rotated_images
-    ]
-    rotated_back = [
-        _rotate_tensor(image, -angle)
-        for image, angle in zip(opened_images, rotation_angles)
-    ]
-    assert torch is not None
-    stacked = torch.stack(rotated_back, dim=0)
-    union_image = stacked.max(dim=0).values
-    cropped = union_image[
-        ...,
-        newy : newy + input_image.shape[0],
-        newx : newx + input_image.shape[1],
-    ]
-    return cropped.squeeze(0).squeeze(0).detach().cpu().numpy().astype(
-        np.float32,
-        copy=False,
-    )
+    angles = [float(a) for a in rotation_angles]
+    orientation_batch = _auto_orientation_batch(device, padded, len(angles))
+    running_max = None
+    index = 0
+    while index < len(angles):
+        group = angles[index:index + orientation_batch]
+        try:
+            rotated = _rotate_single_to_angles(padded, group)
+            opened = _grayscale_opening_tensor(rotated, kernel_shape)
+            rotated_back = _rotate_angle_batch(opened, [-a for a in group])
+            group_max = rotated_back.max(dim=0, keepdim=True).values
+            running_max = group_max if running_max is None else torch.maximum(running_max, group_max)
+            index += len(group)
+            del rotated, opened, rotated_back, group_max
+        except RuntimeError as exc:
+            text = str(exc).lower()
+            if device.type == "cuda" and orientation_batch > 1 and (
+                "out of memory" in text or "cuda" in text and "alloc" in text
+            ):
+                orientation_batch = max(1, orientation_batch // 2)
+                if torch is not None:
+                    torch.cuda.empty_cache()
+                continue
+            raise
+    assert running_max is not None
+    cropped = running_max[..., newy:newy + input_image.shape[0], newx:newx + input_image.shape[1]]
+    return cropped.squeeze(0).squeeze(0).detach().cpu().numpy().astype(np.float32, copy=False)

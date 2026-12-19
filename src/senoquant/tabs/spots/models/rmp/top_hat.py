@@ -7,6 +7,7 @@ from functools import partial
 from typing import Iterable
 
 import numpy as np
+from ..progress import spot_progress
 
 from .config import Array2D, KernelShape, RMPSettings, RMP_TILE_CHUNK_SIZE
 from .torch_ops import _rmp_opening
@@ -133,7 +134,7 @@ def _compute_top_hat_nd(
     top_hat_stack = np.zeros_like(image, dtype=np.float32)
     if use_tiled and use_distributed:
         with _cluster_client() as client:
-            for z in range(image.shape[0]):
+            for z in spot_progress(range(image.shape[0]), desc="RMP top-hat", unit="slice"):
                 top_hat_stack[z] = _compute_top_hat_2d(
                     image[z],
                     config,
@@ -143,7 +144,7 @@ def _compute_top_hat_nd(
                 )
         return top_hat_stack
 
-    for z in range(image.shape[0]):
+    for z in spot_progress(range(image.shape[0]), desc="RMP top-hat", unit="slice"):
         top_hat_stack[z] = _compute_top_hat_2d(
             image[z],
             config,
