@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 
 import numpy as np
 
@@ -89,14 +90,16 @@ class RMPDetector(SenoQuantSpotDetector):
 
         settings = kwargs.get("settings", {})
         manual_threshold = _clamp_threshold(
-            float(settings.get("manual_threshold", 0.5))
+            float(settings.get("manual_threshold", 0.100))
         )
         config = RMPSettings(
-            extraction_se_length=int(settings.get("extraction_kernel_length", 10)),
+            extraction_se_length=int(settings.get("extraction_kernel_length", 6)),
             angle_spacing=5,
-            auto_threshold=bool(settings.get("auto_threshold", True)),
+            auto_threshold=bool(settings.get("auto_threshold", False)),
             manual_threshold=manual_threshold,
             enable_denoising=True,
+            core_only=bool(settings.get("core_only", True)),
+            compact3d=bool(settings.get("compact3d", True)),
         )
 
         if config.angle_spacing <= 0:
@@ -108,12 +111,17 @@ class RMPDetector(SenoQuantSpotDetector):
         if data.ndim not in (2, 3):
             raise ValueError("RMP expects 2D images or 3D stacks.")
 
+        total_t0 = time.perf_counter()
+        t0 = time.perf_counter()
         normalized = _normalize_image(data)
+        t_normalize = time.perf_counter() - t0
+        t0 = time.perf_counter()
         denoised = wavelet_denoise_input(
             normalized,
             enabled=config.enable_denoising,
             sigma=WAVELET_SIGMA,
         )
+        t_denoise1 = time.perf_counter() - t0
 
         use_distributed = False # This results in faster execution in most cases.
         use_tiled = _dask_available()
@@ -124,6 +132,7 @@ class RMPDetector(SenoQuantSpotDetector):
                 denoised,
                 chunk_size=RMP_TILE_CHUNK_SIZE,
             )
+        t0 = time.perf_counter()
         try:
             top_hat = _compute_top_hat_nd(
                 top_hat_input,
@@ -144,17 +153,36 @@ class RMPDetector(SenoQuantSpotDetector):
                 use_tiled=use_tiled,
                 use_distributed=False,
             )
+        t_top_hat = time.perf_counter() - t0
         if top_hat_crop_slices is not None:
             top_hat = np.asarray(top_hat[top_hat_crop_slices], dtype=np.float32)
+        t0 = time.perf_counter()
         denoised_top_hat = wavelet_denoise_input(
             top_hat,
             enabled=config.enable_denoising,
             sigma=WAVELET_SIGMA,
         )
+        t_denoise2 = time.perf_counter() - t0
+        t0 = time.perf_counter()
         labels, _top_hat_normalized = _postprocess_top_hat(
             denoised_top_hat,
             config,
             reference_image=denoised,
+        )
+        t_post = time.perf_counter() - t0
+        total = time.perf_counter() - total_t0
+        try:
+            from .torch_ops import _torch_device
+            device_name = str(_torch_device())
+        except Exception:
+            device_name = "unknown"
+        print(
+            f"[RMP][timing] shape={tuple(data.shape)} device={device_name} "
+            f"angles={len(tuple(range(0, 180, config.angle_spacing)))} "
+            f"normalize={t_normalize:.3f}s denoise1={t_denoise1:.3f}s "
+            f"top_hat={t_top_hat:.3f}s denoise2={t_denoise2:.3f}s "
+            f"postprocess={t_post:.3f}s total={total:.3f}s",
+            flush=True,
         )
         return {
             "mask": labels,

@@ -11,17 +11,17 @@
       "type": "int",
       "min": 3,
       "max": 9999,
-      "default": 10
+      "default": 6
     },
     {
       "key": "manual_threshold",
       "label": "Manual threshold",
-      "tooltip": "Fixed normalized threshold used when Auto threshold is disabled.",
+      "tooltip": "Minimum normalized RMP response near a spot's 3D core (0–1), not a percentage of intensity or spots. Higher values reject more candidates; 1 excludes all seeds. Turn Auto threshold off and rerun detection after changing it.",
       "type": "float",
-      "decimals": 2,
+      "decimals": 3,
       "min": 0.0,
       "max": 1.0,
-      "default": 0.50,
+      "default": 0.100,
       "disabled_by": "auto_threshold"
     },
     {
@@ -29,7 +29,21 @@
       "label": "Auto threshold",
       "tooltip": "Automatically estimate threshold from the processed image using Otsu.",
       "type": "bool",
-      "default": true
+      "default": false
+    },
+    {
+      "key": "core_only",
+      "label": "Exclude spot halos",
+      "type": "bool",
+      "default": true,
+      "tooltip": "Grow whole central spots to local background or a diffraction-ring trough. Suppress coherent rings and consolidate peaks without a distinct intensity valley across Z."
+    },
+    {
+      "key": "compact3d",
+      "label": "3D compact cores",
+      "type": "bool",
+      "default": true,
+      "tooltip": "Use tighter 3D core shapes and local ring suppression. Detections first appearing in the final two Z planes are excluded. Compare with the original result before quantification. Requires Exclude spot halos."
     }
   ]
 }
