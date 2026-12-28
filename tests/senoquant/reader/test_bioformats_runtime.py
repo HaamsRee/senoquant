@@ -5,7 +5,8 @@ from io import BytesIO
 from pathlib import Path
 import sys
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
+from urllib.error import URLError
 
 import pytest
 
@@ -33,6 +34,34 @@ def test_cache_verifies_and_repairs_jar(monkeypatch, cached_file):
     assert fetch.call_count == 2
 
 
+def test_interrupted_download_restarts_from_ome(monkeypatch, cached_file):
+    class Interrupted(BytesIO):
+        def read(self, size=-1):
+            if self.tell():
+                raise TimeoutError("lost connection")
+            return super().read(size)
+
+    fetch = Mock(side_effect=[Interrupted(b"partial download"), BytesIO(b"official JAR")])
+    monkeypatch.setattr(runtime, "urlopen", fetch)
+    assert runtime._cache_jar().read_bytes() == b"official JAR"
+    assert fetch.call_args_list == [
+        call("https://github.com/ome/bioformats/releases/download/v8.5.0/bioformats_package.jar", timeout=60),
+        call("https://downloads.openmicroscopy.org/bio-formats/8.5.0/artifacts/bioformats_package.jar", timeout=60),
+    ]
+    assert not list(cached_file.parent.glob("*.part"))
+
+
+@pytest.mark.parametrize("fallback", [BytesIO(b"bad JAR"), URLError("both hosts unavailable")])
+def test_failed_fallback_never_replaces_cache(monkeypatch, cached_file, fallback):
+    fetch = Mock(side_effect=[URLError("unreachable"), fallback])
+    monkeypatch.setattr(runtime, "urlopen", fetch)
+    with pytest.raises((runtime.BioFormatsRuntimeError, URLError)):
+        runtime._cache_jar()
+    assert fetch.call_count == 2
+    assert not cached_file.exists()
+    assert not list(cached_file.parent.glob("*.part"))
+
+
 @pytest.mark.parametrize("response", [BytesIO(b"bad JAR"), OSError("connection failed")])
 def test_failed_download_does_not_publish_partial_jar(monkeypatch, cached_file, response):
     if isinstance(response, OSError):
@@ -43,6 +72,7 @@ def test_failed_download_does_not_publish_partial_jar(monkeypatch, cached_file, 
     with pytest.raises((runtime.BioFormatsRuntimeError, OSError)):
         runtime._cache_jar()
 
+    assert runtime.urlopen.call_count == 1
     assert not cached_file.exists()
     assert not list(cached_file.parent.glob("*.part"))
 

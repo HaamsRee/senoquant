@@ -3,18 +3,24 @@
 from __future__ import annotations
 
 import hashlib
+from http.client import HTTPException
 import logging
 from pathlib import Path
 import shutil
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from threading import Lock
+from typing import BinaryIO
+from urllib.error import URLError
 from urllib.request import urlopen
 
 
 BIOFORMATS_VERSION = "8.5.0"
 BIOFORMATS_SHA256 = "c6e60665d53a334b66e4d635340151f403dfe57a64704c573dd4c03b873befb9"
 BIOFORMATS_URL = (
+    f"https://github.com/ome/bioformats/releases/download/v{BIOFORMATS_VERSION}/bioformats_package.jar"
+)
+BIOFORMATS_FALLBACK_URL = (
     f"https://downloads.openmicroscopy.org/bio-formats/{BIOFORMATS_VERSION}/artifacts/bioformats_package.jar"
 )
 _LOGGER = logging.getLogger(__name__)
@@ -32,6 +38,19 @@ def _matches_digest(path: Path) -> bool:
             return hashlib.file_digest(stream, "sha256").hexdigest() == BIOFORMATS_SHA256
     except FileNotFoundError:
         return False
+
+
+def _download_jar(target: BinaryIO) -> None:
+    """Retry network failures using OME's other distribution of the same JAR."""
+    try:
+        with urlopen(BIOFORMATS_URL, timeout=60) as response:
+            shutil.copyfileobj(response, target)
+    except (URLError, TimeoutError, ConnectionError, HTTPException) as exc:
+        _LOGGER.warning("Bio-Formats download from GitHub failed (%s), retrying via OME.", exc)
+        target.seek(0)
+        target.truncate()
+        with urlopen(BIOFORMATS_FALLBACK_URL, timeout=60) as response:
+            shutil.copyfileobj(response, target)
 
 
 def _cache_jar() -> Path:
@@ -52,8 +71,7 @@ def _cache_jar() -> Path:
         with NamedTemporaryFile(dir=cache_dir, suffix=".part", delete=False) as target:
             pending = Path(target.name)
             try:
-                with urlopen(BIOFORMATS_URL, timeout=60) as response:
-                    shutil.copyfileobj(response, target)
+                _download_jar(target)
                 target.close()
                 if not _matches_digest(pending):
                     raise BioFormatsRuntimeError(f"Bio-Formats {BIOFORMATS_VERSION} SHA-256 mismatch.")
