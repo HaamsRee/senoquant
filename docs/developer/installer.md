@@ -62,7 +62,7 @@ Each launcher checks the managed JVM in a separate process, verifies Java 21 and
 
 Run `launch_senoquant.ps1 -SmokeTest` on Windows or `launch_senoquant.sh --smoke-test` on macOS. Both modes load the SenoQuant widget in a hidden napari viewer and verify calibrated OME-TIFF pixels, channel names and physical sizes. CI launches twice with an invalid inherited `JAVA_HOME` and checks that the active environment stays the same.
 
-The installer workflows build on pull requests that touch installer inputs, on manual dispatch, and on release publication. Windows CI runs the `.exe` on x64 and ARM64 and checks uninstall. macOS CI expands the `.pkg` and provisions its packaged runtime on Apple Silicon. The release workflows attach the packages after these checks pass.
+The installer workflows build on pull requests that touch installer inputs, on manual dispatch, and on release publication. Windows CI runs the `.exe` on x64 and ARM64 and checks uninstall. The smoke test uses Qt's software OpenGL renderer for Qt, PyOpenGL and VisPy inside the disposable Windows environment. This setup applies only to CI. macOS CI expands the `.pkg` and provisions its packaged runtime on Apple Silicon. The release workflows attach the packages after these checks pass.
 
 The Windows x64 installer baseline is in `tests/installer/scientific_baseline_windows_x64.json`. It was recorded with the legacy bootstrap from commit `848d504`, using the packaged CUDA 12.1 wheels on an RTX 3090. It captures 2D and 3D OME-TIFF calibration, model hashes, StarDist masks, U-FISH spot locations, and CSV exports. Both models selected ONNX CUDA with CPU fallback. A direct BioFormats check of the fixture failed in the baseline, and the application used its TIFF fallback.
 

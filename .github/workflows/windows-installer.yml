@@ -98,6 +98,15 @@ jobs:
           }
           $env:JAVA_HOME = Join-Path $env:RUNNER_TEMP 'nonexistent-jdk'
           $active = Get-Content -LiteralPath "$app\runtime\active" -Raw
+          # Use Qt's Mesa in the disposable install. VisPy loads opengl32 beside
+          # the interpreter, while PyOpenGL searches PATH and Qt uses QT_OPENGL_DLL.
+          $runtime = Join-Path $app "runtime\envs\$($active.Trim())"
+          $version = (Get-Content -LiteralPath "$app\.python-version" -Raw).Trim()
+          $pythonDir = Join-Path $app "tools\python\$version"
+          $env:PATH = "$pythonDir;$env:PATH"
+          $env:QT_OPENGL = 'software'
+          $env:QT_OPENGL_DLL = Join-Path $pythonDir 'opengl32.dll'
+          Copy-Item -LiteralPath "$runtime\Lib\site-packages\PyQt6\Qt6\bin\opengl32sw.dll" -Destination $env:QT_OPENGL_DLL
           foreach ($attempt in 1..2) {
               & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$app\launch_senoquant.ps1" -SmokeTest
               if ($LASTEXITCODE -ne 0) { throw "SenoQuant launch $attempt failed" }
