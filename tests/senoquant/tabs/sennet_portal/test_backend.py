@@ -125,8 +125,12 @@ def test_download_datasets_builds_manifest_and_runs_clt(
 
     def fake_run(args: list[str]) -> subprocess.CompletedProcess[str]:
         transfer_calls.append(args)
-        if args[:2] == ["sennet-clt", "whoami"]:
+        if args[:2] == ["globus", "whoami"]:
             return subprocess.CompletedProcess(args, 0, stdout="tester", stderr="")
+        if args == ["globus", "endpoint", "local-id"]:
+            return subprocess.CompletedProcess(args, 0, stdout="endpoint", stderr="")
+        if args == ["globus", "endpoint", "show", "endpoint", "--format", "json"]:
+            return subprocess.CompletedProcess(args, 0, stdout='{"gcp_connected": true}', stderr="")
         if args[:2] == ["sennet-clt", "transfer"]:
             manifest_path = Path(args[2])
             manifest_text["value"] = manifest_path.read_text(encoding="utf-8")
@@ -172,8 +176,8 @@ def test_download_datasets_builds_manifest_and_runs_clt(
         destination,
     )
 
-    assert len(transfer_calls) == 2
-    assert transfer_calls[1][:2] == ["sennet-clt", "transfer"]
+    assert len(transfer_calls) == 4
+    assert transfer_calls[-1][:2] == ["sennet-clt", "transfer"]
     assert "SNT1 /" in manifest_text["value"]
     metadata_path = destination / "SNT1" / "sennet_dataset_metadata.json"
     assert metadata_path.exists() is False
@@ -261,14 +265,18 @@ def test_download_remote_destination_stages_then_routes_to_remote(
     }
 
     def fake_run(args: list[str]) -> subprocess.CompletedProcess[str]:
-        if args[:2] == ["sennet-clt", "whoami"]:
+        if args[:2] == ["globus", "whoami"]:
             return subprocess.CompletedProcess(args, 0, stdout="tester", stderr="")
+        if args == ["globus", "endpoint", "local-id"]:
+            return subprocess.CompletedProcess(args, 0, stdout="endpoint", stderr="")
+        if args == ["globus", "endpoint", "show", "endpoint", "--format", "json"]:
+            return subprocess.CompletedProcess(args, 0, stdout='{"gcp_connected": true}', stderr="")
         if args[:2] == ["sennet-clt", "transfer"]:
             destination = args[args.index("--destination") + 1]
             transfer_root = home / destination
             transfer_root.mkdir(parents=True, exist_ok=True)
-            (transfer_root / "SNT1").mkdir(exist_ok=True)
-            (transfer_root / "SNT1" / "image_a.ome.tif").write_text(
+            (transfer_root / "SNT1-abcd1234").mkdir(exist_ok=True)
+            (transfer_root / "SNT1-abcd1234" / "image_a.ome.tif").write_text(
                 "fake-data", encoding="utf-8"
             )
             return subprocess.CompletedProcess(
@@ -330,7 +338,7 @@ def test_download_remote_destination_stages_then_routes_to_remote(
     assert status["all_complete"] is True
     assert status["all_succeeded"] is True
     assert any(
-        target.endswith("/SNT1/image_a.ome.tif") for target in copied_targets
+        target.endswith("/SNT1-abcd1234/image_a.ome.tif") for target in copied_targets
     )
     assert any(
         target.endswith("/SNT1-abcd1234/sennet_dataset_metadata.json")
@@ -701,7 +709,7 @@ def test_login_globus_runs_login_command(monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(backend, "_run_command", fake_run)
     backend.login_globus()
-    assert calls == [["globus", "login"]]
+    assert calls == [["globus", "login"], ["globus", "whoami"]]
 
 
 def test_login_globus_requires_cli(monkeypatch: pytest.MonkeyPatch) -> None:

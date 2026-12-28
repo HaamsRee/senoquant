@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import subprocess
+from unittest.mock import Mock
+
+import pytest
+
 from senoquant.tabs.sennet_portal.backend import SenNetPortalBackend
 from senoquant.tabs.sennet_portal._backend import command as command_module
 
@@ -21,7 +26,8 @@ def test_run_command_tracks_process_and_captures_output(
             assert stdout is not None
             assert stderr is not None
 
-        def communicate(self):
+        def communicate(self, *, timeout):
+            assert timeout == 30
             self._communicated = True
             self.returncode = 7
             return "stdout-text", "stderr-text"
@@ -96,3 +102,15 @@ def test_cancel_running_commands_terminates_and_kills_as_needed() -> None:
     assert stopped.terminate_calls == 0
     assert stopped.wait_calls == []
     assert stopped.kill_calls == 0
+
+
+def test_timeout_kills_child_releases_tracker_and_warns_about_retry(monkeypatch):
+    backend = SenNetPortalBackend()
+    process = Mock()
+    process.communicate.side_effect = subprocess.TimeoutExpired("transfer", 300)
+    monkeypatch.setattr(command_module.subprocess, "Popen", lambda *a, **kw: process)
+    with pytest.raises(RuntimeError, match="Globus Activity"):
+        backend._run_command(["sennet-clt", "transfer", "manifest.tsv"])
+    process.kill.assert_called_once()
+    assert [c.kwargs["timeout"] for c in process.communicate.call_args_list] == [300, 2]
+    assert not backend._active_commands

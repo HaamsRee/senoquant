@@ -97,7 +97,7 @@ class SenNetPortalSearchMixin(SenNetPortalGlobusMixin):
                 payload=self._dataset_search_body(
                     dataset_type=clean_dataset_type,
                     status=clean_status,
-                    size=max(200, limit),
+                    size=limit - len(datasets),
                 ),
                 token=token,
             )
@@ -108,7 +108,7 @@ class SenNetPortalSearchMixin(SenNetPortalGlobusMixin):
                 seen_ids.add(dataset_id)
 
                 # Filter order:
-                # 1) Must be Antibody-based imaging by first-level hierarchy.
+                # 1) Must match an antibody imaging hierarchy.
                 # 2) Must match requested dataset type(s).
                 if not self._is_antibody_based_imaging(record):
                     continue
@@ -217,6 +217,24 @@ class SenNetPortalSearchMixin(SenNetPortalGlobusMixin):
         }
         return sorted(terms)
 
+    def _imaging_filter(self) -> dict[str, Any]:
+        """Use the same imaging scope for type discovery and dataset queries."""
+        return {
+            "bool": {
+                "minimum_should_match": 1,
+                "should": [
+                    {"term": {
+                        "dataset_type_hierarchy.first_level.keyword": self.ANTIBODY_FIRST_LEVEL
+                    }},
+                    {"bool": {"filter": [
+                        {"terms": {"dataset_type.keyword": list(self.ANTIBODY_DATASET_TYPES)}},
+                        {"term": {"dataset_type_hierarchy.modality.keyword": "Spatial Proteomics"}},
+                        {"term": {"dataset_type_hierarchy.analyte.keyword": "Protein"}},
+                    ]}},
+                ],
+            }
+        }
+
     def _dataset_search_body(self, *, dataset_type: str, status: str, size: int) -> dict[str, Any]:
         """Build Elasticsearch request body for dataset search.
 
@@ -236,15 +254,12 @@ class SenNetPortalSearchMixin(SenNetPortalGlobusMixin):
         """
         return {
             "size": max(1, int(size)),
+            "_source": {"excludes": ["files", "ancestors", "descendants"]},
             "query": {
                 "bool": {
                     "must": [
                         {"term": {"entity_type.keyword": "Dataset"}},
-                        {
-                            "term": {
-                                "dataset_type_hierarchy.first_level.keyword": self.ANTIBODY_FIRST_LEVEL
-                            }
-                        },
+                        self._imaging_filter(),
                         {"term": {"dataset_type.keyword": dataset_type}},
                         {"term": {"status.keyword": status}},
                     ]
@@ -271,11 +286,7 @@ class SenNetPortalSearchMixin(SenNetPortalGlobusMixin):
                 "bool": {
                     "must": [
                         {"term": {"entity_type.keyword": "Dataset"}},
-                        {
-                            "term": {
-                                "dataset_type_hierarchy.first_level.keyword": self.ANTIBODY_FIRST_LEVEL
-                            }
-                        },
+                        self._imaging_filter(),
                     ]
                 }
             },

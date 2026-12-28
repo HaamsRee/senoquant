@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 import types
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -49,8 +51,6 @@ def test_basename_for_path() -> None:
     -------
     None
     """
-    from pathlib import Path
-
     path = Path("/some/folder/image.tif")
     result = batch_io.basename_for_path(path)
     assert result == "image"
@@ -84,13 +84,27 @@ def test_iter_input_files_filters_extensions(tmp_path) -> None:
     assert len(result) == 2
 
 
-def test_list_scenes_no_scenes(monkeypatch, tmp_path) -> None:
-    """Report no scenes when the reader has no scene metadata."""
-    test_file = tmp_path / "image.tif"
-    image = types.SimpleNamespace(scenes=(), close=lambda: None)
+@pytest.mark.parametrize("scenes", [None, ()])
+def test_list_scenes_no_scenes(
+    monkeypatch: pytest.MonkeyPatch, scenes: tuple[str, ...] | None
+) -> None:
+    """An open image with no scene identifiers must still be closed."""
+    image = types.SimpleNamespace(scenes=scenes, close=Mock())
     monkeypatch.setattr(batch_io.reader_core, "_open_bioimage", lambda _path: image)
 
-    assert batch_io.list_scenes(test_file) == []
+    assert batch_io.list_scenes(Path("image.tif")) == []
+    image.close.assert_called_once_with()
+
+
+def test_list_scenes_unreadable_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reader failure returns an empty list even before an image is opened."""
+    # Probing a fake TIFF with BioIO can start a real JVM inside pytest.
+    open_image = Mock(side_effect=OSError("Unreadable image"))
+    monkeypatch.setattr(batch_io.reader_core, "_open_bioimage", open_image)
+    path = Path("unreadable.tif")
+
+    assert batch_io.list_scenes(path) == []
+    open_image.assert_called_once_with(str(path))
 
 
 def test_safe_scene_dir_sanitizes_name() -> None:

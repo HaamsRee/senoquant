@@ -2,22 +2,25 @@
 
 The **SenNet Portal** tab lets you discover and download SenNet datasets directly from SenoQuant.
 
-It is designed for antibody-based imaging datasets and downloads each selected dataset as a whole dataset.
+Public dataset search works without a Globus login. Downloads use Globus and include **all files in each selected dataset**. Check free space before downloading.
+
+The portal recognizes the original antibody-based imaging category and current protein imaging records such as COMET, CosMx Proteomics and PhenoCycler. Selecting a spatial proteomics assay alone does not guarantee that its files are microscopy images.
 
 ## Prerequisites
 
 - `globus-cli` (which provides `globus`) is installed automatically with SenoQuant dependencies.
 - `atlas-consortia-clt` (which provides `sennet-clt`) is installed automatically with SenoQuant dependencies.
-- Install and configure **Globus Connect Personal (GCP)** for local downloads.
+- Install and configure **Globus Connect Personal (GCP)** on this computer. Start it and ensure it is connected. On a Mac, resume transfers if paused from the menu bar.
+- Allow GCP to write to the download location. SenoQuant expects GCP's home directory to match your operating system home directory.
 - Use the **Login** button in the **Connection** section to authenticate with Globus.
-- (Optional) If you need non-public datasets, provide a bearer token in the tab.
+- For restricted data, use an authorized Globus identity. The optional API bearer token is for search and metadata access only.
 
 ## Connection panel
 
 The **Connection** section includes runtime checks for Globus tools:
 
 - **Globus status** and **Login/Logout** controls for CLI authentication.
-- **GCP status** row for local endpoint availability.
+- **GCP status** identifies a configured local endpoint. SenoQuant checks connectivity and pause state again before submitting the download.
 - **Install Globus Connect Personal** button when GCP is not detected.
 - **Check again** button to refresh status after installing/configuring GCP.
 
@@ -53,7 +56,8 @@ See the official Globus instructions:
     - **Clear filters** resets all filters and shows all rows again.
 
 7. Set a **Destination** folder.
-8. Click **Download selected**.
+8. Click **Download selected**. Keep SenoQuant and GCP open until the portal reports completion.
+9. Open your destination and check the dataset folder and its accompanying metadata file.
 
 ## Supported extensions
 
@@ -81,8 +85,16 @@ The portal downloads whole datasets. SenoQuant checks individual files against i
     - **Select all** / **Clear all** affect only currently visible rows.
     - **Clear filters** resets all categorical and age-range filters.
 
-## Notes
+## Download troubleshooting
 
-- Transfers use SenNet CLI manifest mode internally.
-- If your selected destination is outside your home directory, SenoQuant stages the transfer and then moves files into your chosen folder.
-- A `sennet_dataset_metadata.json` is written in each dataset output folder, including the full Entity API payload for that dataset.
+- **Login required** — Click **Login**, complete the browser sign-in, then click **Check again**. A browser session alone does not sign in the CLI.
+- **Offline or paused** — Open Globus Connect Personal and resume transfers. Check access to the destination in its settings.
+- **No task ID or partial submission** — Inspect [Globus Activity](https://app.globus.org/activity) before retrying. Some tasks may already be in progress. The portal continues monitoring any task IDs it received.
+- **No downloaded files** — Verify that GCP uses the expected home folder and can write to the staging folder. Check the task's destination in Globus Activity.
+- **Could not save** — Check free space and write access. If files remain in staging, the message gives the recovery path.
+
+## Where files go
+
+Each submission uses a new temporary folder so previous files cannot be mistaken for this download. For a destination inside your home folder, SenoQuant stages the files there. For an external disk or network destination, it stages them under `~/sennet-downloads/`. Allow enough local space for the selected datasets.
+
+After Globus reports success, SenoQuant checks that every selected dataset folder contains nonempty data before moving or copying files and writing `sennet_dataset_metadata.json`. This checks for missing output. It does not validate every file or its image format.

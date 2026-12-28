@@ -193,12 +193,12 @@ class SenNetPortalBackgroundMixin:
         None
             UI state and active-worker registry are updated.
         """
-        button.setEnabled(True)
         button.setText(original_text)
-        if bool(getattr(self, "_download_locked", False)):
-            self._download_button.setEnabled(False)
+        if button is self._download_button:
+            self._download_submitting = False
+            button.setEnabled(bool(self._datasets) and not self._download_locked)
         else:
-            self._download_button.setEnabled(bool(self._datasets))
+            button.setEnabled(True)
         try:
             self._active_workers.remove((thread, worker))
         except ValueError:

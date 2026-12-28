@@ -35,7 +35,7 @@ fi
 
 case "${MODE}" in
     setup) LOG="${APP_SUPPORT}/post_install.log" ;;
-    launch) LOG="${APP_SUPPORT}/launch.log" ;;
+    launch|smoke) LOG="${APP_SUPPORT}/launch.log" ;;
     *) echo "Unknown runtime mode: ${MODE}" >&2; exit 1 ;;
 esac
 

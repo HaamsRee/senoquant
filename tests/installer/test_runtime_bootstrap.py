@@ -113,3 +113,37 @@ def test_same_version_migration_waits_for_old_processes_and_preserves_model_cach
     assert (models / "newer.onnx").read_bytes() == b"new copy"
     assert active.is_dir()
     assert unrelated.is_dir()
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_reuse_requires_a_working_managed_jvm(
+    tmp_path, installer_modules, monkeypatch, exit_code,
+):
+    bootstrap, _ = installer_modules
+    bundle = tmp_path / "SenoQuant app"
+    runtime = tmp_path / "runtime"
+    env = runtime / "envs" / "private"
+    python = bootstrap.python_in(env)
+    python.parent.mkdir(parents=True)
+    python.touch()
+    launcher = env / "senoquant-java" / "bin" / ("java.exe" if bootstrap.WINDOWS else "java")
+    launcher.parent.mkdir(parents=True)
+    launcher.touch()
+    receipt = env / "java-launcher"
+    receipt.write_text(str(launcher), encoding="utf-8")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        assert "PYTHONPATH" not in kwargs["env"]
+        return subprocess.CompletedProcess(command, exit_code)
+
+    monkeypatch.setattr(bootstrap.subprocess, "run", run)
+    assert bootstrap.available(env, runtime, bundle) is (exit_code == 0)
+    assert calls == [bootstrap.app_command(env, bundle / "runtime_probe.py", "check", str(launcher))]
+
+    external = tmp_path / "external-java"
+    external.touch()
+    receipt.write_text(str(external), encoding="utf-8")
+    assert not bootstrap.available(env, runtime, bundle)
+    assert len(calls) == 1

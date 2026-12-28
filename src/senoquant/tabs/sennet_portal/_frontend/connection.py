@@ -83,9 +83,20 @@ class SenNetPortalConnectionMixin:
         None
             Connection section widgets are updated in-place.
         """
-        self._refresh_gcp_status()
+        self._run_background(
+            button=self._gcp_check_again_button,
+            busy_text="Checking...",
+            run_callable=lambda: (
+                self._backend.gcp_installation_status(), self._backend.globus_login_status()
+            ),
+            on_success=self._show_connection_status,
+            on_error_prefix="Could not check Globus. Select Check again to retry",
+        )
 
-        logged_in, detail = self._backend.globus_login_status()
+    def _show_connection_status(self, result) -> None:
+        """Apply connection checks on the GUI thread."""
+        gcp_status, (logged_in, detail) = result
+        self._show_gcp_status(*gcp_status)
         if detail == "Globus CLI not found":
             self._globus_status_label.setText("Globus CLI not installed")
             self._globus_login_button.setEnabled(False)
@@ -102,15 +113,8 @@ class SenNetPortalConnectionMixin:
         self._globus_login_button.setEnabled(True)
         self._globus_logout_button.setEnabled(False)
 
-    def _refresh_gcp_status(self) -> None:
-        """Refresh Globus Connect Personal availability and setup actions.
-
-        Returns
-        -------
-        None
-            GCP status text and install-button visibility are updated.
-        """
-        is_available, detail = self._backend.gcp_installation_status()
+    def _show_gcp_status(self, is_available: bool, detail: str) -> None:
+        """Show installation status separately from the transfer connectivity check."""
         if is_available:
             self._gcp_status_label.setText(f"Installed (endpoint: {detail})")
             self._gcp_install_button.setVisible(False)
