@@ -1565,6 +1565,7 @@
 <li><strong>Heavy 3D or high-throughput batch workstation</strong>: 12+ core CPU, 64 GB RAM, NVIDIA RTX-class GPU with 12-24 GB VRAM.</li>
 </ul>
 <h2 id="installer-recommended">Installer (recommended)<a class="headerlink" href="#installer-recommended" title="Permanent link">&para;</a></h2>
+<p>Both installers manage OpenJDK 21 for Bio-Formats. You can leave your system Java and <code>JAVA_HOME</code> unchanged. If the managed JVM fails its startup check, SenoQuant tries to prepare a replacement environment. Stay online while setup runs.</p>
 <h3 id="windows">Windows<a class="headerlink" href="#windows" title="Permanent link">&para;</a></h3>
 <h4 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h4>
 <ol>
@@ -1595,6 +1596,7 @@
 <p>The first time you open SenoQuant, a Terminal window shows setup progress. Leave it open until SenoQuant starts. Setup may take <strong>5–10 minutes</strong>, depending on your internet connection.</p>
 <p>The Python environment, downloaded models, and logs are stored in <code>~/Library/Application Support/SenoQuant/</code>, while the app bundle remains at <code>~/Applications/SenoQuant.app</code>. Application upgrades retain downloaded models.</p>
 </blockquote>
+<p>If startup fails on macOS, use <strong>Go → Go to Folder</strong> in Finder to open <code>~/Library/Application Support/SenoQuant/</code> and check <code>launch.log</code>. Remove personal paths or credentials before sharing the log.</p>
 <h2 id="manual-installation">Manual installation<a class="headerlink" href="#manual-installation" title="Permanent link">&para;</a></h2>
 <p>To install a published release on Windows, macOS, or Linux, follow the <a href="../../developer/installation/#install-a-published-release">manual uv instructions</a>. For a source checkout, use the <a href="../../developer/installation/#automated-development-setup">development setup scripts</a>.</p>
 <p>For CUDA acceleration on x64 Windows, use the <a href="#windows">Windows installer</a> or select a CUDA build using the <a href="https://pytorch.org/get-started/locally/">PyTorch installation instructions</a>.</p>
