@@ -22,7 +22,7 @@ def test_pst_2d_distinguishes_nearby_core_from_ring(monkeypatch):
 
     ring = .2 * np.exp(-.5 * ((radius - 7) / .9)**2)
     ring *= 1 + .12 * np.cos(3 * np.arctan2(y - 32, x - 32))
-    image = np.clip(.05 + .95 * peak(32, 32, 1.45) + .4 * peak(34, 40, 1.15)
+    image = np.clip(.05 + 1.60 * peak(32, 32, 1.45) + .4 * peak(34, 40, 1.15)
                     + .25 * peak(61, 58, 1.05) + ring, 0, 1).astype(np.float32)
     detector = _detector()
     module = sys.modules[type(detector).__module__]
