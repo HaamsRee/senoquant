@@ -1,0 +1,35 @@
+{
+  "name": "RMP PST",
+  "description": "Experimental RMP candidate detector with 2D or 3D point-spread template fitting.",
+  "version": "0.2.6",
+  "order": 1,
+  "settings": [
+    {
+      "key": "extraction_kernel_length",
+      "label": "Spot diameter (px)",
+      "type": "int",
+      "min": 3,
+      "max": 9999,
+      "default": 5,
+      "tooltip": "Diameter used for the RMP proposal response and to bound the fitted lateral scale."
+    },
+    {
+      "key": "manual_threshold",
+      "label": "Manual threshold",
+      "type": "float",
+      "decimals": 3,
+      "min": 0,
+      "max": 1,
+      "default": 0.1,
+      "disabled_by": "auto_threshold",
+      "tooltip": "Minimum RMP response. Above 0.100, also raises the minimum uncapped spot response so high values are more selective."
+    },
+    {
+      "key": "auto_threshold",
+      "label": "Auto threshold",
+      "type": "bool",
+      "default": false,
+      "tooltip": "Estimate the RMP proposal threshold using Otsu."
+    }
+  ]
+}

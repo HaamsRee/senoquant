@@ -39,6 +39,7 @@ Creates a Points layer named `{labels_A}_{labels_B}_colocalization` with yellow 
 | Detector | Algorithm | Description |
 | --- | --- | --- |
 | `rmp` | Rotational Morphological Processing (RMP) | Spot extraction with rotating images and thin structuring elements. Compatible with 2D and 3D images. |
+| `RMP PST` | RMP proposals with an optical point-spread fit | Experimental compact-spot detection for single-channel 2D images and 3D stacks. |
 | `ufish` | [U-FISH](https://github.com/u-science-lab/U-FISH) | Spot extraction with a compact deep learning model for 2D and 3D images. |
 
 ## Output layers
@@ -46,6 +47,17 @@ Creates a Points layer named `{labels_A}_{labels_B}_colocalization` with yellow 
 - Spot detection outputs `<image layer>_<detector>_spot_labels`.
 
 ## Detector settings
+
+### RMP PST
+
+Select **RMP PST** to test an independent optical fit without changing the original RMP detector. The detector measures nearby optical background and prefers compact spots over ring-like or elongated structures. In 3D it also uses neighboring slices to distinguish real spots from out-of-focus repeats.
+
+- **Spot diameter:** 5 px by default.
+- **Manual threshold:** 0.100 by default. At 0, there is no manual score cutoff on positive responses; the spot and artifact checks still apply. Higher settings are more selective, and 1 returns no labels. This is not a raw fluorescence threshold.
+- **Auto threshold:** Off by default. When enabled, use Otsu on the normalized candidate response.
+- **Finding spots:** A single progress indicator covers denoising, candidate generation, and fitting.
+
+For stacks with more than two planes, RMP PST excludes spots whose first labeled plane is one of the last two Z planes. This avoids boundary duplicates but can also omit a real spot that starts at the edge. In 2D there is no axial exclusion or across-slice evidence.
 
 ### rmp
 
