@@ -57,6 +57,8 @@ Select **RMP PST** to test an independent optical fit without changing the origi
 - **Auto threshold:** Off by default. When enabled, use Otsu on the normalized candidate response.
 - **Finding spots:** A single progress indicator covers denoising, candidate generation, and fitting.
 
+Select the **RMP PST** labels layer and hover over a spot to see its ID and equivalent diameter in pixels. The diameter is calculated from its labeled area in 2D or voxel volume in 3D. It appears in the status bar and in the hover tooltip when napari layer tooltips are enabled.
+
 For stacks with more than two planes, RMP PST excludes spots whose first labeled plane is one of the last two Z planes. This avoids boundary duplicates but can also omit a real spot that starts at the edge. In 2D there is no axial exclusion or across-slice evidence.
 
 ### rmp
