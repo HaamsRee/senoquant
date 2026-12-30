@@ -47,6 +47,20 @@ class SenNetPortalTransferFinalizeMixin(SenNetPortalPathMixin):
             Files are routed to the final destination and metadata JSON files
             are written into dataset-specific folders.
         """
+        # CLT destinations are relative to the GCP home, which users can
+        # configure differently from Path.home(). Verify each fresh dataset
+        # before writing any metadata or publishing any portion of the run.
+        for dataset in datasets:
+            folders = self._dataset_output_dirs(transfer_root, dataset)
+            if not any(
+                path.name not in {"sennet_dataset_metadata.json", ".DS_Store", "Thumbs.db"}
+                and path.is_file() and path.stat().st_size > 0
+                for folder in folders for path in folder.rglob("*")
+            ):
+                raise RuntimeError(
+                    f"No downloaded files found for {dataset.sennet_id} in {transfer_root}. "
+                    "Check the Globus Connect Personal home directory and folder permissions."
+                )
         destination_uri = normalize_uri(destination)
         if is_remote(destination_uri):
             self._copy_tree_local_to_target(transfer_root, destination_uri)

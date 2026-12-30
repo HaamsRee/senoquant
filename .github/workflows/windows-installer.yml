@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/windows-installer.yml'
       - 'installer/**'
+      - 'src/senoquant/reader/**'
+      - 'src/senoquant/tabs/sennet_portal/**'
+      - 'uv.lock'
       - 'scripts/development/runtime/**'
       - 'constraints.txt'
       - 'pyproject.toml'
@@ -92,6 +95,24 @@ jobs:
               Get-Content -LiteralPath $log -Tail 40 -ErrorAction SilentlyContinue
               Get-Content -LiteralPath "$app\post_install.log" -Tail 60 -ErrorAction SilentlyContinue
               throw 'Installer did not provision a verified runtime.'
+          }
+          $env:JAVA_HOME = Join-Path $env:RUNNER_TEMP 'nonexistent-jdk'
+          $active = Get-Content -LiteralPath "$app\runtime\active" -Raw
+          # Use Qt's Mesa in the disposable install. VisPy loads opengl32 beside
+          # the interpreter, while PyOpenGL searches PATH and Qt uses QT_OPENGL_DLL.
+          $runtime = Join-Path $app "runtime\envs\$($active.Trim())"
+          $version = (Get-Content -LiteralPath "$app\.python-version" -Raw).Trim()
+          $pythonDir = Join-Path $app "tools\python\$version"
+          $env:PATH = "$pythonDir;$env:PATH"
+          $env:QT_OPENGL = 'software'
+          $env:QT_OPENGL_DLL = Join-Path $pythonDir 'opengl32.dll'
+          Copy-Item -LiteralPath "$runtime\Lib\site-packages\PyQt6\Qt6\bin\opengl32sw.dll" -Destination $env:QT_OPENGL_DLL
+          foreach ($attempt in 1..2) {
+              & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$app\launch_senoquant.ps1" -SmokeTest
+              if ($LASTEXITCODE -ne 0) { throw "SenoQuant launch $attempt failed" }
+              if ((Get-Content -LiteralPath "$app\runtime\active" -Raw) -ne $active) {
+                  throw 'Clean launch unexpectedly replaced the verified environment.'
+              }
           }
           Set-Content -LiteralPath "$app\user-data.txt" -Value 'preserve during uninstall'
           $result = Start-Process -FilePath "$app\unins000.exe" -ArgumentList @(

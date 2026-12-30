@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-
 Array2D = np.ndarray
 KernelShape = tuple[int, int]
 
@@ -26,15 +25,15 @@ USE_LAPLACE_FOR_PEAKS = False
 
 # Peak quality gates before watershed seeding.
 # Relative to robust high-intensity scale; higher => fewer weak peaks.
-PEAK_RELATIVE_INTENSITY_MIN = 0.025
+PEAK_RELATIVE_INTENSITY_MIN = 0.1
 # Relative local prominence (vs 3x3 local minimum); higher => fewer plateau peaks.
-PEAK_RELATIVE_PROMINENCE_MIN = 0.05
+PEAK_RELATIVE_PROMINENCE_MIN = 0.1
 # Center-bias multiplier in distance-weighted response.
 # Higher => prefer component-center peaks over boundary peaks.
-PEAK_COMPONENT_DISTANCE_WEIGHT = 0.0
+PEAK_COMPONENT_DISTANCE_WEIGHT = 1.0
 # Hard center-distance gate (0..1 in each component).
 # Higher => keep only deeper interior peaks.
-PEAK_MIN_COMPONENT_DISTANCE_RATIO = 0.15
+PEAK_MIN_COMPONENT_DISTANCE_RATIO = 0.4
 
 # Fixed sigma passed to BayesShrink wavelet denoising.
 # Set to None for automatic sigma estimation.
@@ -68,38 +67,8 @@ ANISO_Z_SCALE_MAX = 2
 class RMPSettings:
     """Configuration for the RMP detector."""
 
-    extraction_se_length: int = 6
-    angle_spacing: int = 10
+    extraction_se_length: int = 5
+    angle_spacing: int = 5
     auto_threshold: bool = False
-    manual_threshold: float = 0.100
+    manual_threshold: float = 0.10
     enable_denoising: bool = True
-    core_only: bool = True
-    compact3d: bool = True
-
-
-# Core segmentation: native-volume seeds and whole central-lobe boundaries, stopped at local background or ring troughs.
-# These settings apply when RMPSettings.core_only is True. Legacy PEAK_* and
-# ANISO_* settings remain available when core mode is disabled.
-CORE_SMOOTH_SIGMA = 0.5
-CORE_BACKGROUND_SIGMA = 3.0
-CORE_SEED_SNR = 3.0
-CORE_FRACTION = 0.05
-CORE_BOUNDARY_SNR = 2.0
-CORE_GROWTH_THRESHOLD_FRACTION = 0.25
-CORE_VALLEY_FRACTION = 0.25
-# A shallow lateral saddle can separate resolvable puncta. Keep axial tolerance.
-CORE_LATERAL_VALLEY_FRACTION = 0.10
-CORE_AXIAL_SEARCH_SIGMA = 3.0
-CORE_LATERAL_SEARCH_SIGMA = 1.5
-CORE_HALO_RADIUS_SIGMA = 16.0
-CORE_HALO_PARENT_RATIO = 1.1
-CORE_HALO_EXCESS_RATIO = 1.5
-CORE_HALO_ENABLED = True
-
-# Per-object measured width bounds prevent growth along tissue ridges.
-CORE_EXTENT_SIGMA = 3.0
-CORE_MIN_XY_CURVATURE_RATIO = 0.08
-
-# Model uneven and partial halos rather than only complete symmetric rings.
-CORE_HALO_BACKGROUND_QUANTILE = 75.0
-CORE_HALO_SUPPORT_FRACTION = 0.5

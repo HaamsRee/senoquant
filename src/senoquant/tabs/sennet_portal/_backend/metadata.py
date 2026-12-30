@@ -179,32 +179,25 @@ class SenNetPortalMetadataMixin(SenNetPortalAgeMixin):
         return default
 
     def _is_antibody_based_imaging(self, payload: dict[str, Any]) -> bool:
-        """Check whether a record is tagged as antibody-based imaging.
-
-        Parameters
-        ----------
-        payload : dict of str to Any
-            Dataset summary payload from SenNet search endpoints.
-
-        Returns
-        -------
-        bool
-            ``True`` when ``dataset_type_hierarchy.first_level`` includes the
-            literal SenNet first-level category ``"Antibody-based imaging"``.
-        """
+        """Match legacy labels or one current protein imaging hierarchy entry."""
         hierarchy = payload.get("dataset_type_hierarchy")
-        first_levels: list[str] = []
-        if isinstance(hierarchy, dict):
-            raw_first = hierarchy.get("first_level")
-            if isinstance(raw_first, str):
-                first_levels = [raw_first]
-            elif isinstance(raw_first, list):
-                first_levels = [str(value) for value in raw_first]
-        elif isinstance(hierarchy, list):
-            first_levels = [str(value) for value in hierarchy]
-
-        target = self.ANTIBODY_FIRST_LEVEL.lower()
-        return any(level.strip().lower() == target for level in first_levels)
+        entries = hierarchy if isinstance(hierarchy, list) else [hierarchy]
+        for entry in entries:
+            fields = entry if isinstance(entry, dict) else {"first_level": entry}
+            levels = fields.get("first_level")
+            if not isinstance(levels, list):
+                levels = [levels]
+            if any(str(v).strip().casefold() == self.ANTIBODY_FIRST_LEVEL.casefold()
+                   for v in levels):
+                return True
+            # Other assays (e.g. GeoMx NGS) also have a protein modality.
+            if (
+                payload.get("dataset_type") in self.ANTIBODY_DATASET_TYPES
+                and fields.get("modality") == "Spatial Proteomics"
+                and fields.get("analyte") == "Protein"
+            ):
+                return True
+        return False
 
     def _source_type_from_payload(self, payload: dict[str, Any]) -> str:
         """Extract source type from SenNet dataset payload schema.

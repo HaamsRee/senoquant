@@ -45,6 +45,8 @@ Reference build targets:
 
 ## Installer (recommended)
 
+Both installers manage OpenJDK 21 for Bio-Formats. You can leave your system Java and `JAVA_HOME` unchanged. If the managed JVM fails its startup check, SenoQuant tries to prepare a replacement environment. Stay online while setup runs.
+
 ### Windows
 
 #### Install
@@ -80,6 +82,8 @@ The **macOS installer** provides a native PKG installer that sets up SenoQuant w
 > The first time you open SenoQuant, a Terminal window shows setup progress. Leave it open until SenoQuant starts. Setup may take **5–10 minutes**, depending on your internet connection.
 
 > The Python environment, downloaded models, and logs are stored in `~/Library/Application Support/SenoQuant/`, while the app bundle remains at `~/Applications/SenoQuant.app`. Application upgrades retain downloaded models.
+
+If startup fails on macOS, use **Go → Go to Folder** in Finder to open `~/Library/Application Support/SenoQuant/` and check `launch.log`. Remove personal paths or credentials before sharing the log.
 
 ## Manual installation
 

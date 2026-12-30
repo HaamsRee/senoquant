@@ -28,6 +28,24 @@ def verify_windows_crt() -> None:
     print(f"[SenoQuant] Loaded the bundled Microsoft Visual C++ runtime from {python_dir}.", flush=True)
 
 
+def check(java: Path) -> None:
+    """Preflight the active environment without starting napari or modifying it."""
+    from importlib.util import find_spec
+
+    from check_java import configure_java, verify_loaded_java
+    import scyjava
+
+    for package in ("napari", "senoquant", "onnxruntime", "pip_system_certs"):
+        if find_spec(package) is None:
+            raise RuntimeError(f"Missing runtime dependency: {package}")
+    home = configure_java(install=False)
+    if java.resolve() != (home / "bin" / ("java.exe" if WINDOWS else "java")).resolve():
+        raise RuntimeError(f"Unexpected Java launcher: {java}")
+    # A separate JVM leaves Bio-Formats free to set the classpath during app launch.
+    scyjava.start_jvm()
+    verify_loaded_java(home)
+
+
 def verify(profile: str) -> None:
     import sysconfig
 
@@ -141,7 +159,9 @@ def retire_legacy(app_data: Path, runtime: Path, legacy: Path) -> None:
 
 if __name__ == "__main__":
     mode, target = sys.argv[1:]
-    if mode == "verify":
+    if mode == "check":
+        check(Path(target))
+    elif mode == "verify":
         verify(target)
     else:
         try:

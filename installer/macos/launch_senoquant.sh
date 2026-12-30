@@ -7,6 +7,10 @@ if [[ "$(uname -m)" != arm64 ]]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RESOURCES_DIR="$(cd "${SCRIPT_DIR}/../Resources" && pwd)"
+if [[ "${1:-}" == --smoke-test ]]; then
+    exec "${RESOURCES_DIR}/post_install.sh" "${RESOURCES_DIR}" smoke
+fi
 # Finder launches without a terminal. Keep first-launch download progress visible.
 if [[ -z "${SENOQUANT_TERMINAL:-}" && ! -t 1 ]]; then
     /usr/bin/osascript - "${SCRIPT_DIR}/launch_senoquant.sh" <<'APPLESCRIPT'
@@ -20,7 +24,6 @@ APPLESCRIPT
     exit 0
 fi
 
-RESOURCES_DIR="$(cd "${SCRIPT_DIR}/../Resources" && pwd)"
 if "${RESOURCES_DIR}/post_install.sh" "${RESOURCES_DIR}" launch; then
     exit 0
 else

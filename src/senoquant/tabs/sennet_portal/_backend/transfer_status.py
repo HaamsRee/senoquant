@@ -40,6 +40,22 @@ def extract_task_ids(stdout: str | None, stderr: str | None) -> list[str]:
     return unique
 
 
+def submission_result(returncode: int, stdout: str, stderr: str) -> tuple[list[str], str]:
+    """Require a task receipt and preserve any per-endpoint failure alongside it."""
+    ids = extract_task_ids(stdout, stderr)
+    detail = "\n".join(part.strip() for part in (stdout, stderr) if part and part.strip())
+    if not ids:
+        raise RuntimeError(
+            "Globus transfer submission returned no task ID. "
+            "Check Globus Activity before retrying. " + detail
+        )
+    # CLT submits separately for each source. A failed batch need not make
+    # the CLT process fail, even if other batches were successfully queued.
+    if returncode or "transfer failure for endpoint" in detail.lower():
+        return ids, f"Some Globus transfers could not be confirmed. {detail}"
+    return ids, ""
+
+
 def aggregate_task_status(tasks: Sequence[dict[str, object]]) -> dict[str, object]:
     """Aggregate per-task Globus payloads into one progress summary.
 

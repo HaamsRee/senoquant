@@ -28,7 +28,16 @@ JDK_ARCHIVES = {
 }
 
 
-def configure_java() -> Path:
+def _libraries(home: Path) -> tuple[Path, ...]:
+    """The first library is the platform-specific entry point for JPype."""
+    if sys.platform == "win32":
+        return home / "bin/server/jvm.dll", home / "bin/jli.dll"
+    if sys.platform == "darwin":
+        return home / "lib/libjli.dylib", home / "lib/server/libjvm.dylib"
+    return (home / "lib/server/libjvm.so",)
+
+
+def configure_java(*, install: bool = True) -> Path:
     """Install Temurin in this virtualenv and select it for this process."""
     import cjdk
     from filelock import FileLock
@@ -50,9 +59,23 @@ def configure_java() -> Path:
     java_bin = java_home / "bin"
     java = java_bin / ("java.exe" if sys.platform == "win32" else "java")
     complete = install_dir / f"{digest}.complete"
+    libraries = _libraries(java_home)
+
+    def check_files() -> bool:
+        for path in (java, *libraries):
+            if not path.resolve().is_relative_to(Path(sys.prefix).resolve()):
+                raise RuntimeError(f"Managed Java path leaves the Python environment: {path}")
+            if not path.is_file():
+                return False
+        return sys.platform == "win32" or os.access(java, os.X_OK)
+
+    if not install and not install_dir.is_dir():
+        raise RuntimeError(f"Missing managed OpenJDK 21 at {java_home}")
     install_dir.mkdir(parents=True, exist_ok=True)
     with FileLock(install_dir / "install.lock", timeout=300):
-        if not (complete.is_file() and java.is_file()):
+        if not (complete.is_file() and check_files()):
+            if not install:
+                raise RuntimeError(f"Incomplete managed OpenJDK 21 at {java_home}")
             complete.unlink(missing_ok=True)
             package = cjdk.cache_file(
                 f"Temurin OpenJDK {JDK_BUILD}",
@@ -67,15 +90,28 @@ def configure_java() -> Path:
             else:
                 with tarfile.open(package, "r:gz") as tar_archive:
                     tar_archive.extractall(install_dir, filter="data")
-            if not java.is_file():
-                raise RuntimeError(f"OpenJDK archive is missing its launcher at {java}.")
+            if not check_files():
+                raise RuntimeError(f"Incomplete OpenJDK archive at {java_home}.")
             complete.touch()
     os.environ["JAVA_HOME"] = str(java_home)
     path = os.environ.get("PATH", "")
     if path.split(os.pathsep, 1)[0] != str(java_bin):
         os.environ["PATH"] = os.pathsep.join((str(java_bin), path))
     scyjava.config.set_java_constraints(fetch="never", version="21")
+    scyjava.config.add_kwargs(jvmpath=str(libraries[0]))
     return java_home
+
+
+def verify_loaded_java(java_home: Path) -> None:
+    """Verify the VM actually loaded by JPype, including its installation path."""
+    import scyjava
+
+    system = scyjava.jimport("java.lang.System")
+    version = system.getProperty("java.version")
+    loaded_home = Path(str(system.getProperty("java.home"))).resolve()
+    if system.getProperty("java.specification.version") != "21" or loaded_home != java_home.resolve():
+        raise RuntimeError(f"Expected the managed OpenJDK 21, found Java {version} at {loaded_home}.")
+    print(f"Java {version} ({system.getProperty('os.arch')}) loaded through JPype at {loaded_home}.")
 
 
 def verify_java_and_bioformats(java_home: Path) -> None:
@@ -84,16 +120,10 @@ def verify_java_and_bioformats(java_home: Path) -> None:
         # Import ONNX Runtime before the SenoQuant package can load Qt.
         import onnxruntime  # noqa: F401
 
-    import scyjava
     from senoquant.reader.bioformats_runtime import ensure_bioformats, verify_bioformats
 
     ensure_bioformats()
-    system = scyjava.jimport("java.lang.System")
-    version = system.getProperty("java.version")
-    loaded_home = Path(str(system.getProperty("java.home"))).resolve()
-    if system.getProperty("java.specification.version") != "21" or loaded_home != java_home.resolve():
-        raise RuntimeError(f"Expected the managed OpenJDK 21, found Java {version} at {loaded_home}.")
-    print(f"Java {version} ({system.getProperty('os.arch')}) loaded through JPype at {loaded_home}.")
+    verify_loaded_java(java_home)
     verify_bioformats()
 
 

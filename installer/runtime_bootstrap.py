@@ -104,19 +104,17 @@ def active_environment(runtime: Path) -> Path | None:
     return None
 
 
-def available(environment: Path, runtime: Path) -> bool:
+def available(environment: Path, runtime: Path, bundle: Path) -> bool:
     if not python_in(environment).is_file():
         return False
     try:
         java = Path((environment / "java-launcher").read_text(encoding="utf-8").strip())
     except (FileNotFoundError, UnicodeError):
         return False
-    if not java.is_file():
+    if not java.is_file() or not java.resolve().is_relative_to(environment.resolve()):
         return False
     probe = subprocess.run(
-        [str(python_in(environment)), "-I", "-c",
-         "import importlib.util as u; import sys; sys.exit(not all(u.find_spec(p) for p in "
-         "('napari', 'senoquant', 'onnxruntime', 'scyjava', 'pip_system_certs')))"],
+        app_command(environment, bundle / "runtime_probe.py", "check", str(java)),
         env=app_environment(environment, runtime), check=False,
     )
     return probe.returncode == 0
@@ -171,7 +169,7 @@ def ensure_environment(runtime: Path, bundle: Path, profile: str, launch: bool) 
             revision.update(hashlib.file_digest(stream, "sha256").digest())
     identity = revision.hexdigest()[:16]
     current = active_environment(runtime)
-    ready = current is not None and available(current, runtime)
+    ready = current is not None and available(current, runtime, bundle)
     if ready and current.name.startswith(identity + "-"):
         return current
     try:
@@ -188,7 +186,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app_data", type=Path)
     parser.add_argument("profile", choices=("windows-cu121", "windows-cpu", "macos"))
-    parser.add_argument("mode", choices=("setup", "launch"))
+    parser.add_argument("mode", choices=("setup", "launch", "smoke"))
     args = parser.parse_args()
     app_data = args.app_data.absolute()
     bundle = Path(__file__).resolve().parent
@@ -211,7 +209,8 @@ def main() -> int:
         if args.mode == "setup":
             print(f"[SenoQuant] Runtime ready: {environment}", flush=True)
             return 0
-        app = subprocess.Popen(app_command(environment, bundle / "launch_napari.py", "--with", "senoquant"),
+        options = ("--smoke-test",) if args.mode == "smoke" else ("--with", "senoquant")
+        app = subprocess.Popen(app_command(environment, bundle / "launch_napari.py", *options),
                                cwd=bundle, env=env)
     return app.wait()
 

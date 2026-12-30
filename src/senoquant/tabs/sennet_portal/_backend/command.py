@@ -45,7 +45,20 @@ class SenNetPortalCommandMixin:
         with lock:
             self._active_commands.add(process)
         try:
-            stdout, stderr = process.communicate()
+            # A disconnected endpoint or a hidden CLI prompt must not hang napari.
+            timeout = 300 if args[:2] in (["globus", "login"], ["sennet-clt", "transfer"]) else 30
+            try:
+                stdout, stderr = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as exc:
+                process.kill()
+                # A child CLI may still have the pipe open. Do not wait for
+                # its EOF indefinitely after the parent has been terminated.
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.communicate(timeout=2)
+                hint = " Check Globus Activity before retrying." if args[0] == "sennet-clt" else ""
+                raise RuntimeError(
+                    f"{' '.join(args[:2])} timed out after {timeout} seconds.{hint}"
+                ) from exc
             return subprocess.CompletedProcess(
                 args=args,
                 returncode=int(process.returncode or 0),

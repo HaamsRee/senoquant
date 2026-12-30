@@ -34,7 +34,7 @@ except Exception:  # pragma: no cover - optional import for runtime
     Notification = None
     NotificationSeverity = None
 
-from .backend import SpotsBackend
+from senoquant.tabs.spots.backend import SpotsBackend, spot_diameter_features
 
 
 def _filter_labels_by_size(
@@ -763,6 +763,20 @@ class SpotsTab(QWidget):
         mask = result.get("mask")
         if mask is not None:
             run_settings = self._spot_run_settings(settings)
+            used = result.get("auto_threshold_used")
+            if (
+                detector_name == "rmp"
+                and settings.get("auto_threshold")
+                and used is not None
+            ):
+                # Preserve the run's cutoff even if its original controls are gone.
+                run_settings["manual_threshold"] = float(used)
+                if (
+                    self._detector_combo.currentText() == detector_name
+                    and self._get_layer_by_name(self._layer_combo.currentText()) is layer
+                    and self._collect_settings() == settings
+                ):
+                    self._settings_widgets["manual_threshold"].setValue(float(used))
             filtered_mask = self._apply_size_filter(mask)
             self._add_labels_layer(
                 layer,
@@ -842,18 +856,12 @@ class SpotsTab(QWidget):
         )
         labels_layer.metadata = merged_metadata
         labels_layer.contour = 1
-
-        if detector_name == "RMP PST" and Labels is not None and isinstance(labels_layer, Labels):
-            # Napari displays the label value and these properties on hover.
-            ids, counts = np.unique(mask[mask > 0], return_counts=True)
-            if mask.ndim == 2:
-                diameter = 2 * np.sqrt(counts / np.pi)
-            else:
-                diameter = 2 * np.cbrt(3 * counts / (4 * np.pi))
-            labels_layer.features = {
-                "index": np.r_[0, ids],
-                "Detected diameter (px)": np.r_[np.nan, diameter],
-            }
+        if (
+            detector_name == "rmp"
+            and Labels is not None
+            and isinstance(labels_layer, Labels)
+        ):
+            labels_layer.features = spot_diameter_features(mask)
 
     def _add_debug_image_layers(
         self,

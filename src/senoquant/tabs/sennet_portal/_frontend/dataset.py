@@ -35,11 +35,12 @@ class SenNetPortalDatasetMixin:
 
     def _refresh_dataset_types(self) -> None:
         """Fetch and repopulate available antibody dataset-type options."""
+        token = self._token_input.text().strip() or None
         self._run_background(
             button=self._refresh_dataset_types_button,
             busy_text="Refreshing...",
             run_callable=lambda: self._backend.available_antibody_dataset_types(
-                token=self._token_input.text().strip() or None,
+                token=token,
             ),
             on_success=self._on_dataset_types_refreshed,
             on_error_prefix="Dataset-type refresh failed",

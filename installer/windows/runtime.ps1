@@ -3,7 +3,7 @@
 function Invoke-SenoQuantRuntime {
     param(
         [Parameter(Mandatory = $true)][string]$AppDir,
-        [Parameter(Mandatory = $true)][ValidateSet('setup', 'launch')][string]$Mode
+        [Parameter(Mandatory = $true)][ValidateSet('setup', 'launch', 'smoke')][string]$Mode
     )
 
     $AppDir = [IO.Path]::GetFullPath($AppDir)

@@ -529,9 +529,43 @@ def test_sennet_portal_whole_dataset_rows_show_all_and_omit_file_counts() -> Non
             "download_scope": "dataset",
         }
     )
-    assert tab._status_label.text() == (
-        "Submitted transfer for 1 dataset(s) to /tmp/downloads."
-    )
+    assert "No Globus task ID" in tab._status_label.text()
+    assert not tab._download_locked
+    assert tab._download_button.isEnabled()
+
+    tab._download_locked = True
+    tab._on_download_progress({
+        "all_complete": True, "all_succeeded": False,
+        "error": "No downloaded files found for SNT1.",
+    })
+    assert "No downloaded files found for SNT1" in tab._status_label.text()
+    assert not tab._download_locked
+
+
+def test_sennet_connection_refresh_cannot_submit_a_second_download(monkeypatch) -> None:
+    """Connection and table refreshes can finish while a submission is pending."""
+    tab = SenNetPortalTab(backend=_DummySenNetPortalBackend())
+    row = SenNetDataset("SNT1", "CODEX", "Published", "public", "Test", ["/"], [])
+    tab._on_search_complete([row])
+    tab._destination_input.setText("/tmp/downloads")
+    monkeypatch.setattr(tab, "_selected_datasets", lambda: [row])
+    jobs = []
+
+    def hold_submission(**job):
+        jobs.append(job)
+        job["button"].setEnabled(False)
+
+    with monkeypatch.context() as context:
+        context.setattr(tab, "_run_background", hold_submission)
+        tab._download_selected()
+    tab._check_gcp_again()
+    tab._on_search_complete([row])
+    assert not tab._download_button.isEnabled()
+    assert tab._download_submitting
+    tab._finish_background(None, None, tab._download_button, "Download selected")
+    assert not tab._download_submitting
+    assert tab._download_button.isEnabled()
+    assert len(jobs) == 1
 
 
 def test_sennet_portal_column_filter_hides_nonmatching_rows() -> None:

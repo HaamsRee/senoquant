@@ -37,6 +37,8 @@ class SenNetPortalBackend(
         "2D Imaging Mass Cytometry",
         "3D Imaging Mass Cytometry",
         "CODEX",
+        "COMET",
+        "CosMx Proteomics",
         "Confocal microscopy",
         "MIBI",
         "PhenoCycler",

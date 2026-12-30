@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/macos-installer.yml'
       - 'installer/**'
+      - 'src/senoquant/reader/**'
+      - 'src/senoquant/tabs/sennet_portal/**'
+      - 'uv.lock'
       - 'scripts/development/runtime/**'
       - 'constraints.txt'
       - 'pyproject.toml'
@@ -40,15 +43,17 @@ jobs:
 
       - name: Smoke-test the packaged runtime on Apple Silicon
         run: |
+          set -euo pipefail
+          export JAVA_HOME="$RUNNER_TEMP/nonexistent-jdk"
           expanded="$RUNNER_TEMP/SenoQuant expanded package"
           pkgutil --expand-full dist/macos-installer/SenoQuant-Installer.pkg "$expanded"
           app=$(find "$expanded" -type d -name SenoQuant.app -print)
-          resources="$app/Contents/Resources"
+          launcher="$app/Contents/MacOS/launch_senoquant.sh"
           support="$HOME/Library/Application Support/SenoQuant"
-          test -x "$app/Contents/MacOS/launch_senoquant.sh"
-          "$resources/post_install.sh" "$resources"
+          test -x "$launcher"
+          "$launcher" --smoke-test
           receipt=$(cat "$support/runtime/active")
-          "$resources/post_install.sh" "$resources"
+          "$launcher" --smoke-test
           test "$(cat "$support/runtime/active")" = "$receipt"
 
       - name: Upload PKG

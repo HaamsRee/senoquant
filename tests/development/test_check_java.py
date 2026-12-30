@@ -37,23 +37,31 @@ def test_configure_java_selects_pinned_jdk_for_python(
     root = "jdk-21.0.13.1+2/Contents/Home" if platform == "darwin" else "jdk-21.0.13.1+2"
     java_name = "java.exe" if platform == "win32" else "java"
     launcher = f"{root}/bin/{java_name}"
+    libraries = {
+        "win32": ("bin/server/jvm.dll", "bin/jli.dll"),
+        "darwin": ("lib/libjli.dylib", "lib/server/libjvm.dylib"),
+        "linux": ("lib/server/libjvm.so",),
+    }[platform]
+    files = [launcher, *(f"{root}/{library}" for library in libraries)]
     artifact = tmp_path / f"jdk.{extension}"
     if extension == "zip":
         with ZipFile(artifact, "w") as archive:
-            archive.writestr(launcher, b"java")
+            for name in files:
+                archive.writestr(name, b"java")
     else:
         with tarfile.open(artifact, "w:gz") as archive:
-            member = tarfile.TarInfo(launcher)
-            member.size = 4
-            member.mode = 0o755
-            archive.addfile(member, BytesIO(b"java"))
+            for name in files:
+                member = tarfile.TarInfo(name)
+                member.size = 4
+                member.mode = 0o755
+                archive.addfile(member, BytesIO(b"java"))
 
     cached_file = Mock(return_value=artifact)
-    constraints = Mock()
+    config = Mock()
     monkeypatch.setitem(sys.modules, "cjdk", SimpleNamespace(cache_file=cached_file))
     monkeypatch.setitem(sys.modules, "filelock", SimpleNamespace(FileLock=lambda *a, **kw: nullcontext()))
     monkeypatch.setitem(
-        sys.modules, "scyjava", SimpleNamespace(config=SimpleNamespace(set_java_constraints=constraints))
+        sys.modules, "scyjava", SimpleNamespace(config=config)
     )
     monkeypatch.setattr(check_java, "sys", SimpleNamespace(platform=platform, prefix=tmp_path))
     monkeypatch.setattr(
@@ -78,4 +86,26 @@ def test_configure_java_selects_pinned_jdk_for_python(
     )
     assert os.environ["JAVA_HOME"] == str(jdk_home)
     assert os.environ["PATH"] == os.pathsep.join((str(jdk_home / "bin"), "system-bin"))
-    constraints.assert_called_with(fetch="never", version="21")
+    config.set_java_constraints.assert_called_with(fetch="never", version="21")
+    config.add_kwargs.assert_called_with(jvmpath=str(jdk_home / libraries[0]))
+    assert check_java.configure_java(install=False) == jdk_home
+
+    # A launcher executable alone cannot prove the embedded JVM can start.
+    (jdk_home / libraries[-1]).unlink()
+    with pytest.raises(RuntimeError, match="Incomplete managed"):
+        check_java.configure_java(install=False)
+    assert cached_file.call_count == 1
+    assert check_java.configure_java() == jdk_home
+    assert (jdk_home / libraries[-1]).is_file()
+    assert cached_file.call_count == 2
+
+
+@pytest.mark.parametrize(("version", "managed"), [("11", True), ("21", False)])
+def test_unexpected_running_java_is_rejected(tmp_path, monkeypatch, version, managed):
+    home = tmp_path / "jdk"
+    properties = {"java.home": str(home if managed else tmp_path / "other"),
+                  "java.version": version, "java.specification.version": version}
+    system = SimpleNamespace(getProperty=properties.get)
+    monkeypatch.setitem(sys.modules, "scyjava", SimpleNamespace(jimport=lambda _: system))
+    with pytest.raises(RuntimeError, match="Expected the managed OpenJDK 21"):
+        check_java.verify_loaded_java(home)
