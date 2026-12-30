@@ -85,12 +85,6 @@ This section mirrors the model metadata in the plugin. Use it as a guide for cho
 
 **Best for:** 3D stacks where nuclei extend across multiple z-planes.
 
-The model loads all trained attention weights and keeps the checkpoint's
-relative voxel spacing across images in a batch. Earlier versions could leave
-some weights at their initial values, so reanalyzing a stack can change its
-nuclear masks and counts. Keep the original masks for comparisons with past
-results and use the same SenoQuant version throughout a study.
-
 | Setting | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
 | **Object diameter (px)** | float | 100.0 | 0.0 - 300.0 | Average nuclear diameter used to derive the internal postprocessing parameters. |

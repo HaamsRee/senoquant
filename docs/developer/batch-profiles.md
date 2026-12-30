@@ -20,7 +20,7 @@ All persisted settings use the same top-level envelope.
 {
   "schema": "senoquant.settings",
   "version": 1,
-  "senoquant_version": "1.0.0b16",
+  "senoquant_version": "VERSION",
   "batch_job": {},
   "tab_settings": {},
   "feature_settings": {},
@@ -28,12 +28,8 @@ All persisted settings use the same top-level envelope.
 }
 ```
 
-`version` identifies the schema revision. For new bundles,
-`senoquant_version` comes from `senoquant.__version__` at export. Use that
-release's lockfile and platform-specific installer pins to look up the
-managed runtime. Each new `segmentation_runs[].run_history[]` entry records
-the version that ran the corresponding operation. Parsing preserves recorded
-versions and leaves them absent in older bundles.
+`version` identifies the schema revision. `senoquant_version` records the
+release that wrote the bundle or ran each operation in `run_history`.
 
 For batch settings, `batch_job` contains the job configuration and other
 sections may be empty.

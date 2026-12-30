@@ -6,7 +6,7 @@ SenoQuant ships a per-user Windows `.exe` and an Apple Silicon macOS `.pkg`. Bot
 
 - `installer/prepare_runtime.py` builds the wheel with uv, verifies the bundled uv binary, and generates a dependency manifest for each supported runtime.
 - `pyproject.toml` defines the application version and runtime requirements. `.python-version` pins CPython. `constraints.txt` pins the release dependencies, including the napari stack, NumPy, ONNX Runtime, PyTorch, and the StarDist extension.
-- The Windows manifests name and hash the exact PyTorch, torchvision, and torchaudio wheels for CUDA 12.8 and CPU. Both use PyTorch 2.8.0, torchvision 0.23.0 and torchaudio 2.8.0. The Apple Silicon manifest uses native macOS wheels and targets macOS 14 or later.
+- The Windows manifests name and hash the PyTorch, torchvision and torchaudio wheels for CUDA 12.8 and CPU. The Apple Silicon manifest uses native macOS wheels and targets macOS 14 or later.
 - `scripts/development/runtime/` supplies the shared Temurin archive pins and napari launcher. The Windows launcher loads ONNX Runtime before Qt. All platforms select the managed JDK for JPype and BioFormats.
 
 Install uv `0.13.5` on the build machine and run the platform commands below from the checkout. The scripts obtain the pinned Python automatically. Bundled uv uses the operating-system certificate store for downloads, and `pip-system-certs` provides system trust inside Python.
@@ -64,9 +64,7 @@ Run `launch_senoquant.ps1 -SmokeTest` on Windows or `launch_senoquant.sh --smoke
 
 The installer workflows build on pull requests that touch installer inputs, on manual dispatch, and on release publication. Windows CI runs the `.exe` on x64 and ARM64 and checks uninstall. The smoke test uses Qt's software OpenGL renderer for Qt, PyOpenGL and VisPy inside the disposable Windows environment. This setup applies only to CI. macOS CI expands the `.pkg` and provisions its packaged runtime on Apple Silicon. The release workflows attach the packages after these checks pass.
 
-The Windows x64 installer baseline is in `tests/installer/scientific_baseline_windows_x64.json`. It was recorded with the legacy bootstrap from commit `848d504`, using the packaged CUDA 12.1 wheels on an RTX 3090. It captures 2D and 3D OME-TIFF calibration, model hashes, StarDist masks, U-FISH spot locations, and CSV exports. Both models selected ONNX CUDA with CPU fallback. A direct BioFormats check of the fixture failed in the baseline, and the application used its TIFF fallback.
-
-From the repository root, run the fixture against the installed runtime. On Windows, set `$app` to the application install directory first.
+To compare the installed Windows x64 runtime with the scientific baseline, set `$app` to the installation directory and run this command from the repository root.
 
 ```powershell
 $generation = (Get-Content -LiteralPath "$app\runtime\active" -Raw).Trim()
@@ -76,4 +74,4 @@ $env:SENOQUANT_MODEL_DIR = "$app\runtime\models"
     --compare tests\installer\scientific_baseline_windows_x64.json
 ```
 
-The comparison includes the package versions and execution providers. On the current CUDA 12.8 installer it reports a package difference against the historical CUDA 12.1 capture. Review any differences in masks and exported measurements separately. Keep the original capture for comparison. The development fixtures and a CPU inference smoke test cover the CPU path separately.
+Review changes in masks and exported measurements separately from differences in package versions and execution providers.

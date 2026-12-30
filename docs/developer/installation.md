@@ -42,9 +42,7 @@ The `dev` group includes napari and the `test` group. CI installs the `test` gro
 
 ## Scientific baseline
 
-The Windows x64 reference in `tests/development/scientific_baseline_windows_x64.json` records the Conda-based development environment at commit `3448773` with Python 3.11.18. The fixtures exercise 2D and anisotropic 3D OME-TIFF loading, real StarDist and U-FISH inference, and marker and spot CSV exports. New reports identify the application release in `senoquant_version` and record readers, calibration, actual ONNX execution providers, checkpoint hashes, label masks and geometry, and table contents. CSV fixture paths are relative to the fixture directory.
-
-Compare on the same platform and backend. The Windows reference uses CPU inference with Java 11.0.33 and OME-TIFF metadata after BioFormats failed to load a Java dependency. Use `--managed-java` to exercise the launcher's JDK 21 and `--expect-bioformats` to require BioFormats as the metadata source. The comparison checks pixels, calibration, model hashes, masks, and exports against the reference. The reference retains PyTorch 2.5.1, so the upgrade to 2.8.0 produces a package difference even when the scientific outputs agree. The first uncached run can download the pinned ONNX files.
+Run the 2D and 3D OME-TIFF fixtures on the same platform and backend as the reference. The comparison checks calibration, model hashes, StarDist masks, U-FISH spots and CSV exports. The first run may download the pinned ONNX models.
 
 ```bash
 uv run --locked python -m scripts.development.scientific_baseline .codex-cache/science-uv.json --managed-java --expect-bioformats --compare tests/development/scientific_baseline_windows_x64.json
