@@ -1,35 +1,35 @@
 {
   "name": "rmp",
-  "description": "RMP spot detector implementation",
-  "version": "0.1.0",
+  "description": "RMP with optical point-spread fitting for 2D images and 3D stacks.",
+  "version": "0.2.0",
   "order": 0,
   "settings": [
     {
       "key": "extraction_kernel_length",
       "label": "Spot diameter (px)",
-      "tooltip": "Estimated spot diameter in pixels used to build the RMP structuring element.",
+      "tooltip": "Diameter used for RMP extraction and to bound the fitted lateral spot width.",
       "type": "int",
       "min": 3,
       "max": 9999,
-      "default": 10
+      "default": 5
     },
     {
       "key": "manual_threshold",
-      "label": "Manual threshold",
-      "tooltip": "Fixed normalized threshold used when Auto threshold is disabled.",
+      "label": "Threshold",
+      "tooltip": "Only normalized responses above this value qualify. After an Auto run in Spots, turn Auto off to adjust the value used.",
       "type": "float",
       "decimals": 2,
       "min": 0.0,
       "max": 1.0,
-      "default": 0.50,
+      "default": 0.10,
       "disabled_by": "auto_threshold"
     },
     {
       "key": "auto_threshold",
       "label": "Auto threshold",
-      "tooltip": "Automatically estimate threshold from the processed image using Otsu.",
+      "tooltip": "Use Otsu to choose one threshold per image or stack, rounded to two decimal places.",
       "type": "bool",
-      "default": true
+      "default": false
     }
   ]
 }

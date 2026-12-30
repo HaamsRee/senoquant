@@ -12,6 +12,21 @@ from skimage.measure import label, regionprops
 from .models import SenoQuantSpotDetector
 
 
+def spot_diameter_features(mask: np.ndarray) -> dict[str, np.ndarray]:
+    """Map retained label IDs to equivalent disk or sphere diameters in pixels."""
+    ids, sizes = np.unique(mask[mask > 0], return_counts=True)
+    if mask.ndim == 2:
+        diameters = 2 * np.sqrt(sizes / np.pi)
+    else:
+        diameters = 2 * np.cbrt(3 * sizes / (4 * np.pi))
+    # Filtering can leave gaps in the IDs. Napari uses the explicit index
+    # column for lookup and ignores NaN features on the background.
+    return {
+        "index": np.r_[0, ids],
+        "Detected diameter (px)": np.r_[np.nan, diameters],
+    }
+
+
 class SpotsBackend:
     """Manage spot detectors and their storage locations.
 

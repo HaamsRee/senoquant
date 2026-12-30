@@ -1,167 +1,140 @@
-"""RMP spot detector implementation."""
+"""Detect compact spots using RMP proposals and a local optical fit."""
 
 from __future__ import annotations
 
-import logging
+import sys
+import threading
+from pathlib import Path
 
 import numpy as np
+from tqdm import tqdm
 
-from ..base import SenoQuantSpotDetector
+from senoquant.tabs.spots.models.base import SenoQuantSpotDetector
 from senoquant.tabs.spots.models.denoise import wavelet_denoise_input
-from senoquant.utils import layer_data_asarray
-
-from .anisotropy import (
-    _estimate_apparent_z_anisotropy_ratio,
-    _spot_call_with_anisotropy_correction,
-)
-from .config import (
-    RMPSettings,
+from senoquant.tabs.spots.models.rmp.config import (
     RMP_TILE_CHUNK_SIZE,
     WAVELET_SIGMA,
+    RMPSettings,
 )
-from .markers import _markers_from_local_maxima, _segment_from_markers
-from .normalization import (
+from senoquant.tabs.spots.models.rmp.normalization import (
     _clamp_threshold,
     _normalize_image,
-    _normalize_top_hat_unit,
 )
-from .postprocess import _postprocess_top_hat
-from .shape_utils import _fit_to_shape, _pad_xy_to_chunk_multiple, _zoom_to_shape
-from .torch_ops import (
-    F,
-    torch,
-    _ensure_torch_available,
-    _grayscale_opening_tensor,
-    _kernel_shape,
-    _pad_tensor_for_rotation,
-    _rmp_opening,
-    _rotate_tensor,
-    _to_image_tensor,
-    _torch_device,
-)
-from .top_hat import (
-    _cluster_client,
-    _compute_top_hat,
-    _compute_top_hat_2d,
+from senoquant.tabs.spots.models.rmp.postprocess import _postprocess_top_hat
+from senoquant.tabs.spots.models.rmp.shape_utils import _pad_xy_to_chunk_multiple
+from senoquant.tabs.spots.models.rmp.top_hat import (
     _compute_top_hat_nd,
     _dask_available,
-    _distributed_available,
-    _ensure_dask_available,
-    _ensure_distributed_available,
     _recommended_overlap,
-    _rmp_top_hat,
-    _rmp_top_hat_block,
-    _rmp_top_hat_block_mapped,
-    _rmp_top_hat_tiled,
 )
+from senoquant.utils import layer_data_asarray
 
 
-logger = logging.getLogger(__name__)
+def _denoise_plane(plane: np.ndarray) -> np.ndarray:
+    """Keep empty planes finite before filtering across Z."""
+    if plane.min() == plane.max():
+        return plane
+    filtered = wavelet_denoise_input(plane, enabled=True, sigma=WAVELET_SIGMA)
+    # Automatic noise estimation can also fail on nonconstant sparse data
+    # with zero wavelet detail coefficients.
+    return np.where(np.isfinite(filtered), filtered, plane)
+
+
+def _process_plane(
+    plane: np.ndarray, config: RMPSettings
+) -> tuple[np.ndarray, np.ndarray]:
+    """Keep tile padding local to a single plane, including on large stacks."""
+    reference = _denoise_plane(plane)
+    if _dask_available():
+        padded, crop = _pad_xy_to_chunk_multiple(
+            reference, chunk_size=RMP_TILE_CHUNK_SIZE
+        )
+        # Dask cannot exchange an overlap wider than an entire array axis.
+        if _recommended_overlap(config) <= min(padded.shape):
+            tiled_response = _compute_top_hat_nd(
+                padded, config, use_tiled=True, use_distributed=False
+            )
+            return reference, _denoise_plane(tiled_response[crop])
+    response = _compute_top_hat_nd(
+        reference, config, use_tiled=False, use_distributed=False
+    )
+    return reference, _denoise_plane(response)
+
+
+def _finding_spots() -> tqdm:
+    """Use napari progress only on its UI thread."""
+    factory = tqdm
+    if threading.current_thread() is threading.main_thread():
+        factory = getattr(sys.modules.get("napari.utils"), "progress", tqdm)
+    return factory(total=100, desc="Finding spots", unit="%", mininterval=0.5)
 
 
 class RMPDetector(SenoQuantSpotDetector):
-    """RMP spot detector implementation."""
+    """Return one integer label per optical source on the original pixel grid."""
 
-    def __init__(self, models_root=None) -> None:
+    def __init__(self, models_root: Path | None = None) -> None:
         super().__init__("rmp", models_root=models_root)
 
     def run(self, **kwargs) -> dict:
-        """Run the RMP detector and return instance labels.
-
-        Parameters
-        ----------
-        **kwargs
-            layer : napari.layers.Image or None
-                Image layer used for spot detection.
-            settings : dict
-                Detector settings keyed by the details.json schema.
-
-        Returns
-        -------
-        dict
-            Dictionary with ``mask`` key containing instance labels.
-        """
+        """Run a single-channel YX image or ZYX stack with the saved RMP settings."""
         layer = kwargs.get("layer")
         if layer is None:
             return {"mask": None, "points": None}
         if getattr(layer, "rgb", False):
             raise ValueError("RMP requires single-channel images.")
+        data = layer_data_asarray(layer, squeeze=False)
+        if data.ndim > 3:
+            data = np.squeeze(data)
+        if data.ndim not in (2, 3) or not data.size:
+            raise ValueError("RMP expects a nonempty 2D image or 3D stack.")
 
         settings = kwargs.get("settings", {})
-        manual_threshold = _clamp_threshold(
-            float(settings.get("manual_threshold", 0.5))
-        )
+        defaults = RMPSettings()
         config = RMPSettings(
-            extraction_se_length=int(settings.get("extraction_kernel_length", 10)),
-            angle_spacing=5,
-            auto_threshold=bool(settings.get("auto_threshold", True)),
-            manual_threshold=manual_threshold,
-            enable_denoising=True,
+            extraction_se_length=int(
+                settings.get("extraction_kernel_length", defaults.extraction_se_length)
+            ),
+            auto_threshold=bool(
+                settings.get("auto_threshold", defaults.auto_threshold)
+            ),
+            manual_threshold=_clamp_threshold(
+                float(settings.get("manual_threshold", defaults.manual_threshold))
+            ),
         )
+        if config.extraction_se_length < 3:
+            raise ValueError("Spot diameter must be at least 3 pixels.")
+        if not config.auto_threshold and config.manual_threshold == 1:
+            return {"mask": np.zeros(data.shape, dtype=np.int32)}
 
-        if config.angle_spacing <= 0:
-            raise ValueError("Angle spacing must be positive.")
-        if config.extraction_se_length <= 0:
-            raise ValueError("Structuring element lengths must be positive.")
+        with _finding_spots() as bar:
 
-        data = layer_data_asarray(layer)
-        if data.ndim not in (2, 3):
-            raise ValueError("RMP expects 2D images or 3D stacks.")
+            def report(percent: int) -> None:
+                if percent > bar.n:
+                    bar.update(percent - bar.n)
 
-        normalized = _normalize_image(data)
-        denoised = wavelet_denoise_input(
-            normalized,
-            enabled=config.enable_denoising,
-            sigma=WAVELET_SIGMA,
-        )
-
-        use_distributed = False # This results in faster execution in most cases.
-        use_tiled = _dask_available()
-        top_hat_input = denoised
-        top_hat_crop_slices: tuple[slice, ...] | None = None
-        if use_tiled:
-            top_hat_input, top_hat_crop_slices = _pad_xy_to_chunk_multiple(
-                denoised,
-                chunk_size=RMP_TILE_CHUNK_SIZE,
+            raw = _normalize_image(
+                np.nan_to_num(
+                    np.asarray(data, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0
+                )
             )
-        try:
-            top_hat = _compute_top_hat_nd(
-                top_hat_input,
+            report(3)
+            if data.ndim == 2:
+                reference, response = _process_plane(raw, config)
+            else:
+                reference = np.empty_like(raw)
+                response = np.empty_like(raw)
+                for z, plane in enumerate(raw):
+                    reference[z], response[z] = _process_plane(plane, config)
+                    report(3 + 39 * (z + 1) // len(raw))
+            report(42)
+            labels, threshold = _postprocess_top_hat(
+                response,
                 config,
-                use_tiled=use_tiled,
-                use_distributed=use_distributed,
+                raw_image=raw,
+                reference_image=reference,
+                report=report,
             )
-        except Exception:
-            if not use_distributed:
-                raise
-            logger.warning(
-                "RMP distributed tiled execution failed; retrying with single-threaded local execution.",
-                exc_info=False,
-            )
-            top_hat = _compute_top_hat_nd(
-                top_hat_input,
-                config,
-                use_tiled=use_tiled,
-                use_distributed=False,
-            )
-        if top_hat_crop_slices is not None:
-            top_hat = np.asarray(top_hat[top_hat_crop_slices], dtype=np.float32)
-        denoised_top_hat = wavelet_denoise_input(
-            top_hat,
-            enabled=config.enable_denoising,
-            sigma=WAVELET_SIGMA,
-        )
-        labels, _top_hat_normalized = _postprocess_top_hat(
-            denoised_top_hat,
-            config,
-            reference_image=denoised,
-        )
-        return {
-            "mask": labels,
-            # "debug_images": {
-            #     "debug_top_hat_before_threshold": _top_hat_normalized.astype(
-            #         np.float32,
-            #         copy=False,
-            #     ),
-            # },
-        }
+            report(100)
+        if config.auto_threshold:
+            return {"mask": labels, "auto_threshold_used": threshold}
+        return {"mask": labels}

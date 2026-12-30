@@ -6,7 +6,6 @@ from dataclasses import dataclass
 
 import numpy as np
 
-
 Array2D = np.ndarray
 KernelShape = tuple[int, int]
 
@@ -15,7 +14,7 @@ EPS = 1e-6
 
 # Robust normalization controls for top-hat response scaling.
 # Larger NOISE_FLOOR_SIGMA suppresses more low-level background.
-NOISE_FLOOR_SIGMA = 1.5
+NOISE_FLOOR_SIGMA = 0.5
 # Lower bound on dynamic-range scaling relative to estimated noise.
 MIN_SCALE_SIGMA = 4.5
 # High percentile used to set bright-signal scale for [0, 1] normalization.
@@ -68,8 +67,8 @@ ANISO_Z_SCALE_MAX = 2
 class RMPSettings:
     """Configuration for the RMP detector."""
 
-    extraction_se_length: int = 10
-    angle_spacing: int = 10
-    auto_threshold: bool = True
-    manual_threshold: float = 0.50
+    extraction_se_length: int = 5
+    angle_spacing: int = 5
+    auto_threshold: bool = False
+    manual_threshold: float = 0.10
     enable_denoising: bool = True

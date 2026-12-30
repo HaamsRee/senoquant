@@ -11,9 +11,10 @@ import numpy as np
 import pytest
 from scipy import ndimage as ndi
 
-from senoquant.tabs.spots.models.rmp import model as rmp
 from senoquant.tabs.spots.models.rmp import anisotropy as rmp_anisotropy
 from senoquant.tabs.spots.models.rmp import markers as rmp_markers
+from senoquant.tabs.spots.models.rmp import model as rmp
+from senoquant.tabs.spots.models.rmp import torch_ops
 
 
 class DummyLayer:
@@ -39,9 +40,9 @@ def test_normalize_image_constant() -> None:
 def test_pad_tensor_for_rotation_grows_canvas() -> None:
     """Pad tensor so rotations keep content."""
     data = np.zeros((4, 6), dtype=np.float32)
-    device = rmp._torch_device()
-    tensor = rmp._to_image_tensor(data, device=device)
-    padded, (pad_y, pad_x) = rmp._pad_tensor_for_rotation(tensor)
+    device = torch_ops._torch_device()
+    tensor = torch_ops._to_image_tensor(data, device=device)
+    padded, (pad_y, pad_x) = torch_ops._pad_tensor_for_rotation(tensor)
     assert int(padded.shape[-2]) >= data.shape[0]
     assert int(padded.shape[-1]) >= data.shape[1]
     assert pad_y >= 0 and pad_x >= 0
@@ -62,6 +63,16 @@ def test_pad_xy_to_chunk_multiple_pads_2d_and_restores_with_crop() -> None:
     assert np.array_equal(restored, data)
 
 
+def test_pad_tensor_for_rotation_on_narrow_untiled_input() -> None:
+    data = np.arange(4 * 24, dtype=np.float32).reshape(4, 24)
+    tensor = torch_ops._to_image_tensor(data, device=torch_ops._torch_device())
+    padded, (y, x) = torch_ops._pad_tensor_for_rotation(tensor)
+    assert y >= data.shape[0]
+    np.testing.assert_array_equal(
+        padded[0, 0, y : y + 4, x : x + 24].detach().cpu().numpy(), data
+    )
+
+
 def test_pad_xy_to_chunk_multiple_pads_3d_xy_only() -> None:
     """Pad 3D stack along trailing Y/X axes only."""
     data = np.arange(3 * 5 * 7, dtype=np.float32).reshape(3, 5, 7)
@@ -80,7 +91,7 @@ def test_pad_xy_to_chunk_multiple_pads_3d_xy_only() -> None:
 def test_markers_from_local_maxima_empty() -> None:
     """Return empty markers when no local maxima cross threshold."""
     enhanced = np.zeros((4, 4), dtype=np.float32)
-    markers = rmp._markers_from_local_maxima(enhanced, threshold=0.5)
+    markers = rmp_markers._markers_from_local_maxima(enhanced, threshold=0.5)
     assert markers.shape == enhanced.shape
     assert markers.max() == 0
 
@@ -91,7 +102,7 @@ def test_markers_from_local_maxima_filters_low_relative_intensity() -> None:
     enhanced[2, 2] = 1.0
     enhanced[6, 6] = 0.06
 
-    markers = rmp._markers_from_local_maxima(enhanced, threshold=0.05)
+    markers = rmp_markers._markers_from_local_maxima(enhanced, threshold=0.05)
 
     assert markers[2, 2] > 0
     assert markers[6, 6] == 0
@@ -105,7 +116,7 @@ def test_markers_from_local_maxima_filters_low_relative_prominence() -> None:
     enhanced[6:9, 6:9] = 0.92
     enhanced[7, 7] = 1.0
 
-    markers = rmp._markers_from_local_maxima(enhanced, threshold=0.5)
+    markers = rmp_markers._markers_from_local_maxima(enhanced, threshold=0.5)
 
     assert markers[2, 2] > 0
     assert markers[7, 7] == 0
@@ -119,7 +130,7 @@ def test_markers_from_local_maxima_prefers_component_center() -> None:
     enhanced[7, 7] = 1.2
     enhanced[4, 7] = 1.0
 
-    markers = rmp._markers_from_local_maxima(enhanced, threshold=0.6)
+    markers = rmp_markers._markers_from_local_maxima(enhanced, threshold=0.6)
 
     assert markers[7, 7] > 0
     assert markers[4, 7] == 0
@@ -138,7 +149,7 @@ def test_markers_from_local_maxima_uses_reference_image_for_peak_scoring() -> No
     reference[5, 4] = 0.25
     reference[5, 6] = 1.0
 
-    markers = rmp._markers_from_local_maxima(
+    markers = rmp_markers._markers_from_local_maxima(
         enhanced,
         threshold=0.6,
         reference_image=reference,
@@ -222,7 +233,7 @@ def test_estimate_apparent_z_anisotropy_ratio_detects_elongation() -> None:
         )
         volume += spot.astype(np.float32)
 
-    ratio = rmp._estimate_apparent_z_anisotropy_ratio(volume)
+    ratio = rmp_anisotropy._estimate_apparent_z_anisotropy_ratio(volume)
     assert ratio is not None
     assert ratio > 1.2
 
@@ -264,7 +275,7 @@ def test_spot_call_with_anisotropy_correction_preserves_shape() -> None:
         )
     ).astype(np.float32)
 
-    labels = rmp._spot_call_with_anisotropy_correction(image, threshold=0.2)
+    labels = rmp_anisotropy._spot_call_with_anisotropy_correction(image, threshold=0.2)
     assert labels.shape == image.shape
     assert labels.dtype == np.int32
 
@@ -273,7 +284,7 @@ def test_segment_from_markers_empty_foreground() -> None:
     """Return zeros when threshold removes all foreground."""
     enhanced = np.zeros((4, 4), dtype=np.float32)
     markers = np.zeros((4, 4), dtype=np.int32)
-    labels = rmp._segment_from_markers(enhanced, markers, threshold=0.5)
+    labels = rmp_markers._segment_from_markers(enhanced, markers, threshold=0.5)
     assert labels.shape == enhanced.shape
     assert labels.max() == 0
 
@@ -288,7 +299,6 @@ def test_rmp_detector_denoises_input_and_top_hat(
     image[4, 4] = 1.0
     calls: list[tuple[np.ndarray, bool]] = []
 
-    monkeypatch.setattr(rmp, "layer_data_asarray", lambda layer: np.asarray(layer.data))
     monkeypatch.setattr(
         rmp,
         "_normalize_image",
@@ -310,7 +320,6 @@ def test_rmp_detector_denoises_input_and_top_hat(
 
     monkeypatch.setattr(rmp, "wavelet_denoise_input", fake_wavelet_denoise)
     monkeypatch.setattr(rmp, "_dask_available", lambda: False)
-    monkeypatch.setattr(rmp, "_distributed_available", lambda: False)
     monkeypatch.setattr(
         rmp,
         "_compute_top_hat_nd",
@@ -323,13 +332,15 @@ def test_rmp_detector_denoises_input_and_top_hat(
         top_hat: np.ndarray,
         config,
         *,
-        reference_image: np.ndarray | None = None,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        _ = config
+        reference_image: np.ndarray,
+        raw_image: np.ndarray,
+        report,
+    ) -> tuple[np.ndarray, float]:
+        np.testing.assert_array_equal(raw_image, image)
         arr = np.asarray(top_hat, dtype=np.float32)
         captured_top_hat["value"] = arr
         captured_reference["value"] = np.asarray(reference_image, dtype=np.float32)
-        return np.zeros_like(arr, dtype=np.int32), arr
+        return np.zeros_like(arr, dtype=np.int32), config.manual_threshold
 
     monkeypatch.setattr(rmp, "_postprocess_top_hat", fake_postprocess)
 
@@ -358,7 +369,6 @@ def test_rmp_detector_pads_tiled_input_then_crops_before_postprocess(
     image = np.zeros((17, 19), dtype=np.float32)
     captured_shapes: dict[str, tuple[int, ...]] = {}
 
-    monkeypatch.setattr(rmp, "layer_data_asarray", lambda layer: np.asarray(layer.data))
     monkeypatch.setattr(
         rmp,
         "_normalize_image",
@@ -370,7 +380,6 @@ def test_rmp_detector_pads_tiled_input_then_crops_before_postprocess(
         lambda array, *, enabled, sigma=None: np.asarray(array, dtype=np.float32),
     )
     monkeypatch.setattr(rmp, "_dask_available", lambda: True)
-    monkeypatch.setattr(rmp, "_distributed_available", lambda: False)
 
     def fake_compute_top_hat_nd(
         array: np.ndarray,
@@ -391,14 +400,16 @@ def test_rmp_detector_pads_tiled_input_then_crops_before_postprocess(
         top_hat: np.ndarray,
         config,
         *,
-        reference_image: np.ndarray | None = None,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        _ = config
+        reference_image: np.ndarray,
+        raw_image: np.ndarray,
+        report,
+    ) -> tuple[np.ndarray, float]:
+        np.testing.assert_array_equal(raw_image, image)
         assert reference_image is not None
         captured_shapes["top_hat_for_postprocess"] = tuple(top_hat.shape)
         captured_shapes["reference_image"] = tuple(np.asarray(reference_image).shape)
         labels = np.zeros_like(reference_image, dtype=np.int32)
-        return labels, np.asarray(top_hat, dtype=np.float32)
+        return labels, config.manual_threshold
 
     monkeypatch.setattr(rmp, "_postprocess_top_hat", fake_postprocess)
 

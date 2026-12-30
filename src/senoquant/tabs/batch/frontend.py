@@ -1098,6 +1098,8 @@ class BatchTab(QWidget):
             spot_detector=job.spots.detector if job.spots.enabled else None,
             spot_channels=job.spots.channels,
             spot_settings=job.spots.settings,
+            spot_min_size=job.spots.min_size,
+            spot_max_size=job.spots.max_size,
             quantification_features=quant_contexts,
             quantification_format=job.quantification.format,
             quantification_tab=(

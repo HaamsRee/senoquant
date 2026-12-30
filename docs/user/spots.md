@@ -16,12 +16,12 @@ The Spots tab provides spot detection and colocalization visualization for analy
 - **Run** (button): Execute spot detection on the selected image.
 
 **Diameter filtering behavior:**
-After detection, connected components are filtered against diameter-derived thresholds:
+SenoQuant counts all pixels or voxels with the same label ID, including regions separated by a gap in Z.
 
 - For 2D labels, thresholds are converted to effective area: `A = pi * (d / 2)^2`.
 - For 3D labels, thresholds are converted to effective volume: `V = (4/3) * pi * (d / 2)^3`.
 
-Components with pixel/voxel counts outside the computed range are removed.
+SenoQuant removes labels whose counts fall outside the range. [Batch](batch.md#spot-detection-section) applies these limits before saving spot labels and running quantification. Hover over an RMP spot in **Spots** to see its **Detected diameter (px)**.
 
 ### Colocalization section
 
@@ -38,7 +38,7 @@ Creates a Points layer named `{labels_A}_{labels_B}_colocalization` with yellow 
 
 | Detector | Algorithm | Description |
 | --- | --- | --- |
-| `rmp` | Rotational Morphological Processing (RMP) | Spot extraction with rotating images and thin structuring elements. Compatible with 2D and 3D images. |
+| `rmp` | Rotational Morphological Processing (RMP) | Finds candidate peaks and fits their intensity profiles to distinguish spots from nearby bright rings in 2D and 3D. |
 | `ufish` | [U-FISH](https://github.com/u-science-lab/U-FISH) | Spot extraction with a compact deep learning model for 2D and 3D images. |
 
 ## Output layers
@@ -55,9 +55,13 @@ Method reference: [Rotational Morphological Processing for spot detection](https
 
 | Setting | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
-| **Spot diameter (px)** | int | 10 | 3 - 9999 | Expected spot diameter used by the extraction structuring element. |
-| **Auto threshold** | bool | true | n/a | Uses Otsu thresholding on the normalized response. |
-| **Manual threshold** | float | 0.50 | 0.0 - 1.0 | Fixed threshold when **Auto threshold** is off. Disabled when auto-thresholding is enabled. |
+| **Spot diameter (px)** | int | 5 | 3 - 9999 | Expected spot diameter used for extraction and to limit the fitted width in the image plane. |
+| **Threshold** | float | 0.10 | 0.00 - 1.00 | Only normalized responses above this value qualify for fitting. Use the arrows for steps of 0.10 or type a value to two decimal places. |
+| **Auto threshold** | bool | false | n/a | Uses Otsu's method to choose one threshold for the whole image or Z stack. Batch recalculates it for each channel in each image. |
+
+After a run with **Auto threshold** enabled in **Spots**, **Threshold** shows the exact cutoff RMP used. Turn off **Auto threshold** to reuse or adjust it. Both modes use the same normalized scale.
+
+In stacks of five or more planes, RMP excludes the first two and last two planes when fitting spot centers. Spots can extend into those planes. Shorter stacks use every plane.
 
 RMP simplifications:
 - Angle spacing is fixed internally to `5` degrees.

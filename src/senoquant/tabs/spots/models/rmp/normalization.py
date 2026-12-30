@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .config import (
+from senoquant.tabs.spots.models.rmp.config import (
     EPS,
     MIN_SCALE_SIGMA,
     NOISE_FLOOR_SIGMA,
@@ -17,7 +17,7 @@ except ImportError:  # pragma: no cover - optional dependency
     torch = None  # type: ignore[assignment]
 
 
-def _normalization_torch_device() -> "torch.device":
+def _normalization_torch_device() -> torch.device:
     """Return the best available torch device for image normalization."""
     if torch is None:  # pragma: no cover - import guard
         raise ImportError("torch is required for RMP normalization.")
@@ -50,7 +50,7 @@ def _clamp_threshold(value: float) -> float:
 
 
 def _normalize_top_hat_unit(image: np.ndarray) -> np.ndarray:
-    """Robust normalization for top-hat output."""
+    """Map the positive residual R to R / sqrt(R² + S²) at robust scale S."""
     data = np.asarray(image, dtype=np.float32)
     finite_mask = np.isfinite(data)
     if not np.any(finite_mask):
@@ -79,5 +79,10 @@ def _normalize_top_hat_unit(image: np.ndarray) -> np.ndarray:
             return np.zeros_like(data, dtype=np.float32)
 
     scale = max(high, MIN_SCALE_SIGMA * sigma, EPS)
-    normalized = np.clip(residual / scale, 0.0, 1.0)
-    return normalized.astype(np.float32, copy=False)
+    # Round only the final score to float32 so adjacent responses stay
+    # ordered. Limit the float64 temporary to one plane, using the same
+    # scale for the entire stack.
+    planes = residual if residual.ndim == 3 else (residual,)
+    for plane in planes:
+        np.divide(plane, np.hypot(plane, scale, dtype=np.float64), out=plane)
+    return residual.astype(np.float32, copy=False)

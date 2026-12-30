@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 import numpy as np
 
-from .config import Array2D, KernelShape
+from senoquant.tabs.spots.models.rmp.config import Array2D, KernelShape
 
 try:
     import torch
@@ -22,7 +22,7 @@ def _ensure_torch_available() -> None:
         raise ImportError("torch is required for the RMP detector.")
 
 
-def _torch_device() -> "torch.device":
+def _torch_device() -> torch.device:
     """Return the best available torch device (CUDA, MPS, then CPU)."""
     _ensure_torch_available()
     assert torch is not None
@@ -34,7 +34,7 @@ def _torch_device() -> "torch.device":
     return torch.device("cpu")
 
 
-def _to_image_tensor(image: np.ndarray, *, device: "torch.device") -> "torch.Tensor":
+def _to_image_tensor(image: np.ndarray, *, device: torch.device) -> torch.Tensor:
     """Convert a 2D image array to a [1,1,H,W] torch tensor."""
     _ensure_torch_available()
     assert torch is not None
@@ -44,7 +44,7 @@ def _to_image_tensor(image: np.ndarray, *, device: "torch.device") -> "torch.Ten
     return tensor.unsqueeze(0).unsqueeze(0)
 
 
-def _rotate_tensor(image: "torch.Tensor", angle: float) -> "torch.Tensor":
+def _rotate_tensor(image: torch.Tensor, angle: float) -> torch.Tensor:
     """Rotate a [1,1,H,W] tensor with reflection padding."""
     _ensure_torch_available()
     assert torch is not None
@@ -78,9 +78,9 @@ def _rotate_tensor(image: "torch.Tensor", angle: float) -> "torch.Tensor":
 
 
 def _grayscale_opening_tensor(
-    image: "torch.Tensor",
+    image: torch.Tensor,
     kernel_shape: KernelShape,
-) -> "torch.Tensor":
+) -> torch.Tensor:
     """Apply grayscale opening (erosion then dilation) with a rectangular kernel."""
     _ensure_torch_available()
     assert F is not None
@@ -90,7 +90,10 @@ def _grayscale_opening_tensor(
     kx = min(max(1, int(kernel_shape[1])), max(1, img_w))
     pad_y = ky // 2
     pad_x = kx // 2
-    pad = (pad_x, pad_x, pad_y, pad_y)
+    # For even lengths erosion and dilation need opposite origins. Symmetric
+    # padding adds two pixels to the result and shifts the rotated response.
+    pad = (pad_x, kx - 1 - pad_x, pad_y, ky - 1 - pad_y)
+    inverse_pad = (pad[1], pad[0], pad[3], pad[2])
 
     # Erosion via pooling uses the min-over-window identity:
     # min(x) == -max(-x). Missing the inner negation flips morphology behavior.
@@ -100,7 +103,7 @@ def _grayscale_opening_tensor(
         stride=1,
     )
     opened = F.max_pool2d(
-        F.pad(eroded, pad, mode="reflect"),
+        F.pad(eroded, inverse_pad, mode="reflect"),
         kernel_size=(ky, kx),
         stride=1,
     )
@@ -118,8 +121,8 @@ def _kernel_shape(footprint: KernelShape | np.ndarray) -> KernelShape:
 
 
 def _pad_tensor_for_rotation(
-    image: "torch.Tensor",
-) -> tuple["torch.Tensor", tuple[int, int]]:
+    image: torch.Tensor,
+) -> tuple[torch.Tensor, tuple[int, int]]:
     """Pad a [1,1,H,W] tensor to preserve content after rotations."""
     nrows = int(image.shape[-2])
     ncols = int(image.shape[-1])
@@ -127,6 +130,15 @@ def _pad_tensor_for_rotation(
     rows_to_pad = int(np.ceil((diagonal - nrows) / 2))
     cols_to_pad = int(np.ceil((diagonal - ncols) / 2))
     assert F is not None
+    # A very narrow untiled image can need more than one full reflection.
+    # Torch requires each single reflection to be shorter than the input.
+    if rows_to_pad >= nrows or cols_to_pad >= ncols:
+        reflected = np.pad(
+            image.detach().cpu().numpy(),
+            ((0, 0), (0, 0), (rows_to_pad, rows_to_pad), (cols_to_pad, cols_to_pad)),
+            mode="reflect",
+        )
+        return torch.as_tensor(reflected, device=image.device), (rows_to_pad, cols_to_pad)
     padded = F.pad(
         image,
         (cols_to_pad, cols_to_pad, rows_to_pad, rows_to_pad),
@@ -146,17 +158,16 @@ def _rmp_opening(
     padded, (newy, newx) = _pad_tensor_for_rotation(tensor)
     kernel_shape = _kernel_shape(structuring_element)
 
-    rotated_images = [_rotate_tensor(padded, angle) for angle in rotation_angles]
-    opened_images = [
-        _grayscale_opening_tensor(image, kernel_shape) for image in rotated_images
-    ]
-    rotated_back = [
-        _rotate_tensor(image, -angle)
-        for image, angle in zip(opened_images, rotation_angles)
-    ]
+    # Keep a running maximum so accelerator memory does not scale with angles.
     assert torch is not None
-    stacked = torch.stack(rotated_back, dim=0)
-    union_image = stacked.max(dim=0).values
+    union_image = None
+    for angle in rotation_angles:
+        rotated = _rotate_tensor(padded, angle)
+        opened = _grayscale_opening_tensor(rotated, kernel_shape)
+        restored = _rotate_tensor(opened, -angle)
+        union_image = restored if union_image is None else torch.maximum(union_image, restored)
+    if union_image is None:
+        raise ValueError("RMP requires at least one rotation angle.")
     cropped = union_image[
         ...,
         newy : newy + input_image.shape[0],
