@@ -205,16 +205,16 @@ sortedcontainers==2.4.0
 sspilib==0.5.0; platform_system == "Windows"
 stack-data==0.6.3
 superqt==0.8.2
-sympy==1.13.1
+sympy==1.13.3
 tblib==3.2.2
 texttable==1.7.0
 threadpoolctl==3.6.0
 tifffile==2026.3.3
 tomli-w==1.2.0
 toolz==1.1.0
-torch==2.5.1
-torchaudio==2.5.1
-torchvision==0.20.1
+torch==2.8.0
+torchaudio==2.8.0
+torchvision==0.23.0
 tornado==6.5.8
 tqdm==4.70.0
 traitlets==5.16.1

@@ -6,7 +6,7 @@ SenoQuant ships a per-user Windows `.exe` and an Apple Silicon macOS `.pkg`. Bot
 
 - `installer/prepare_runtime.py` builds the wheel with uv, verifies the bundled uv binary, and generates a dependency manifest for each supported runtime.
 - `pyproject.toml` defines the application version and runtime requirements. `.python-version` pins CPython. `constraints.txt` pins the release dependencies, including the napari stack, NumPy, ONNX Runtime, PyTorch, and the StarDist extension.
-- The Windows manifests name and hash the exact PyTorch, torchvision, and torchaudio wheels for CUDA 12.1 and CPU. The Apple Silicon manifest uses native macOS wheels and targets macOS 14 or later.
+- The Windows manifests name and hash the exact PyTorch, torchvision, and torchaudio wheels for CUDA 12.8 and CPU. Both use PyTorch 2.8.0, torchvision 0.23.0 and torchaudio 2.8.0. The Apple Silicon manifest uses native macOS wheels and targets macOS 14 or later.
 - `scripts/development/runtime/` supplies the shared Temurin archive pins and napari launcher. The Windows launcher loads ONNX Runtime before Qt. All platforms select the managed JDK for JPype and BioFormats.
 
 Install uv `0.13.5` on the build machine and run the platform commands below from the checkout. The scripts obtain the pinned Python automatically. Bundled uv uses the operating-system certificate store for downloads, and `pip-system-certs` provides system trust inside Python.
@@ -26,7 +26,7 @@ The payload includes the exact x64 Python installed by uv on the build machine. 
 
 | Host | Python | Inference |
 | --- | --- | --- |
-| x64 Windows | x64 | CUDA 12.1 with CPU fallback |
+| x64 Windows | x64 | CUDA 12.8 with CPU fallback |
 | ARM64 Windows 11 24H2 or later | x64 emulation | CPU |
 
 On x64, check `nvidia-smi` and use the managed interpreter to check `torch.cuda.is_available()` if GPU inference is unavailable. The managed PyTorch installation includes its CUDA runtime. If StarDist fails to load, confirm `senoquant-stardist-ext` is installed in the active environment.
@@ -76,4 +76,4 @@ $env:SENOQUANT_MODEL_DIR = "$app\runtime\models"
     --compare tests\installer\scientific_baseline_windows_x64.json
 ```
 
-Use an equivalent Windows CUDA machine for the exact comparison, which includes execution providers. The development fixtures and a CPU inference smoke test cover the CPU path separately.
+The comparison includes the package versions and execution providers. On the current CUDA 12.8 installer it reports a package difference against the historical CUDA 12.1 capture. Review any differences in masks and exported measurements separately. Keep the original capture for comparison. The development fixtures and a CPU inference smoke test cover the CPU path separately.

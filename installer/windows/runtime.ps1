@@ -7,7 +7,7 @@ function Invoke-SenoQuantRuntime {
     )
 
     $AppDir = [IO.Path]::GetFullPath($AppDir)
-    $profile = 'windows-cu121'
+    $profile = 'windows-cu128'
     if (Test-SenoQuantWindowsArm64) {
         if ([Environment]::OSVersion.Version.Build -lt 26100) {
             throw 'Windows ARM64 requires Windows 11 24H2 (build 26100) or later for x64 emulation.'

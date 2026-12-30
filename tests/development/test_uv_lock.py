@@ -25,3 +25,18 @@ def test_uv_lock_preserves_release_pins() -> None:
         if package["name"] in pinned and Version(package["version"]) not in pinned[package["name"]]
     ]
     assert not drift, "\n".join(drift)
+
+
+def test_wheel_pins_match_release_torch_stack() -> None:
+    """Keep the published wheel and the two installer variants on one release."""
+    root = Path(__file__).resolve().parents[2]
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    requirements = [Requirement(dep) for dep in project["project"]["dependencies"]]
+    pins = (root / "constraints.txt").read_text(encoding="utf-8").splitlines()
+    for name in ("torch", "torchvision"):
+        pin = next(line for line in pins if line.startswith(f"{name}=="))
+        requirement = next(req for req in requirements if req.name == name)
+        assert str(requirement) == pin
+        version = pin.split("==")[1]
+        for suffix in ("+cpu", "+cu128"):
+            assert Version(version + suffix) in requirement.specifier

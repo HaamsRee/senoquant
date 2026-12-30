@@ -80,8 +80,9 @@ class TestPlatformScripts(unittest.TestCase):
         self.assertIn("'runtime.ps1'", build_script)
         self.assertIn("if (Test-SenoQuantWindowsArm64)", runtime)
         self.assertIn("-lt 26100", runtime)
+        self.assertIn("$profile = 'windows-cu128'", runtime)
         self.assertIn("$profile = 'windows-cpu'", runtime)
-        self.assertIn('("windows-cu121", "windows-cpu")', bundled)
+        self.assertIn('("windows-cu128", "windows-cpu")', bundled)
         self.assertIn("-win_amd64.whl", bundled)
         self.assertIn("ArchitecturesAllowed=x64compatible", inno_setup)
 

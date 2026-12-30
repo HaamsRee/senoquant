@@ -37,15 +37,15 @@ MSVC_DLLS = {
     "Microsoft.VC145.OpenMP": ("vcomp140.dll",),
 }
 TORCH_HASHES = {
-    "cu121": {
-        "torch": "4bcee18f00c43c815efad8efaa3bca584ffdc8d2cd35ef4c44c814f2739d9191",
-        "torchvision": "00143c941b30f2d5001b58f8caada826aaa4dce94b8ae4192730e5c34165fa8c",
-        "torchaudio": "f9397ff9c6e8fa1b4fdc94939411ac65fe43f66d66367ee80603bc7ce10e18e2",
+    "cu128": {
+        "torch": "34c55443aafd31046a7963b63d30bc3b628ee4a704f826796c865fdfd05bb596",
+        "torchvision": "70b3d8bfe04438006ec880c162b0e3aaac90c48b759aa41638dd714c732b182c",
+        "torchaudio": "7a1eb6154e05b8056b34c7a41495e09d57f79eb0180eb4e7f3bb2a61845ca8ea",
     },
     "cpu": {
-        "torch": "81531d4d5ca74163dc9574b87396531e546a60cceb6253303c7db6a21e867fdf",
-        "torchvision": "ebdeb19a49da0b5d11cc512a76b24a43971e17cfb9c1ec42564d0e300670d5fa",
-        "torchaudio": "e08047b9f1997bd303ea6528e5b8009719665a55516a49b6acc359dac20c474d",
+        "torch": "7631ef49fbd38d382909525b83696dc12a55d68492ade4ace3883c62b9fc140f",
+        "torchvision": "51603eb071d0681abc4db98b10ff394ace31f425852e8de249b91c09c60eb19a",
+        "torchaudio": "db37df7eee906f8fe0a639fdc673f3541cb2e173169b16d4133447eb922d1938",
     },
 }
 
@@ -184,7 +184,7 @@ def main() -> None:
     bundle_uv(args.platform, pins["uv"], bundle / "tools")
     if args.platform == "windows":
         bundle_windows_python(bundle / "tools", python)
-    profiles = ("windows-cu121", "windows-cpu") if args.platform == "windows" else ("macos",)
+    profiles = ("windows-cu128", "windows-cpu") if args.platform == "windows" else ("macos",)
     for profile in profiles:
         compile_requirements(bundle, profile, python, pins)
     runtime = ROOT / "scripts" / "development" / "runtime"

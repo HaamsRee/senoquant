@@ -76,10 +76,10 @@ def verify(profile: str) -> None:
     np.testing.assert_array_equal(session.run(None, {"x": np.array([1], dtype=np.float32)})[0], [1])
     architecture = sysconfig.get_platform().rsplit("-", 1)[-1].lower()
     expected_arch = "amd64" if WINDOWS else "arm64"
-    expected_cuda = "12.1" if profile == "windows-cu121" else None
+    expected_cuda = "12.8" if profile == "windows-cu128" else None
     if architecture != expected_arch or torch.version.cuda != expected_cuda:
         raise RuntimeError(f"Unexpected {profile} runtime: {architecture}, torch {torch.__version__}.")
-    if profile == "windows-cu121" and "CUDAExecutionProvider" not in ort.get_available_providers():
+    if profile == "windows-cu128" and "CUDAExecutionProvider" not in ort.get_available_providers():
         raise RuntimeError("The Windows x64 CUDA build of ONNX Runtime is missing.")
     print(f"[SenoQuant] Verified napari {napari.__version__}, SenoQuant {senoquant.__version__}, "
           f"PyTorch {torch.__version__}, and ONNX Runtime {ort.__version__}.", flush=True)

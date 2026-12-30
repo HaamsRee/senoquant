@@ -185,7 +185,7 @@ def ensure_environment(runtime: Path, bundle: Path, profile: str, launch: bool) 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("app_data", type=Path)
-    parser.add_argument("profile", choices=("windows-cu121", "windows-cpu", "macos"))
+    parser.add_argument("profile", choices=("windows-cu128", "windows-cpu", "macos"))
     parser.add_argument("mode", choices=("setup", "launch", "smoke"))
     args = parser.parse_args()
     app_data = args.app_data.absolute()
