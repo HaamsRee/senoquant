@@ -1459,12 +1459,12 @@
 <li><strong>Run</strong> (button): Execute spot detection on the selected image.</li>
 </ul>
 <p><strong>Diameter filtering behavior:</strong>
-After detection, connected components are filtered against diameter-derived thresholds:</p>
+SenoQuant counts all pixels or voxels with the same label ID, including regions separated by a gap in Z.</p>
 <ul>
 <li>For 2D labels, thresholds are converted to effective area: <code>A = pi * (d / 2)^2</code>.</li>
 <li>For 3D labels, thresholds are converted to effective volume: <code>V = (4/3) * pi * (d / 2)^3</code>.</li>
 </ul>
-<p>Components with pixel/voxel counts outside the computed range are removed.</p>
+<p>SenoQuant removes labels whose counts fall outside the range. <a href="../batch/#spot-detection-section">Batch</a> applies these limits before saving spot labels and running quantification. Hover over an RMP spot in <strong>Spots</strong> to see its <strong>Detected diameter (px)</strong>.</p>
 <h3 id="colocalization-section">Colocalization section<a class="headerlink" href="#colocalization-section" title="Permanent link">&para;</a></h3>
 <p><strong>Controls:</strong></p>
 <ul>
@@ -1487,7 +1487,7 @@ Creates a Points layer named <code>{labels_A}_{labels_B}_colocalization</code> w
 <tr>
 <td><code>rmp</code></td>
 <td>Rotational Morphological Processing (RMP)</td>
-<td>Spot extraction with rotating images and thin structuring elements. Compatible with 2D and 3D images.</td>
+<td>Finds candidate peaks and fits their intensity profiles to distinguish spots from nearby bright rings in 2D and 3D.</td>
 </tr>
 <tr>
 <td><code>ufish</code></td>
@@ -1518,26 +1518,28 @@ Creates a Points layer named <code>{labels_A}_{labels_B}_colocalization</code> w
 <tr>
 <td><strong>Spot diameter (px)</strong></td>
 <td>int</td>
-<td>10</td>
+<td>5</td>
 <td>3 - 9999</td>
-<td>Expected spot diameter used by the extraction structuring element.</td>
+<td>Expected spot diameter used for extraction and to limit the fitted width in the image plane.</td>
+</tr>
+<tr>
+<td><strong>Threshold</strong></td>
+<td>float</td>
+<td>0.10</td>
+<td>0.00 - 1.00</td>
+<td>Only normalized responses above this value qualify for fitting. Use the arrows for steps of 0.10 or type a value to two decimal places.</td>
 </tr>
 <tr>
 <td><strong>Auto threshold</strong></td>
 <td>bool</td>
-<td>true</td>
+<td>false</td>
 <td>n/a</td>
-<td>Uses Otsu thresholding on the normalized response.</td>
-</tr>
-<tr>
-<td><strong>Manual threshold</strong></td>
-<td>float</td>
-<td>0.50</td>
-<td>0.0 - 1.0</td>
-<td>Fixed threshold when <strong>Auto threshold</strong> is off. Disabled when auto-thresholding is enabled.</td>
+<td>Uses Otsu's method to choose one threshold for the whole image or Z stack. Batch recalculates it for each channel in each image.</td>
 </tr>
 </tbody>
 </table>
+<p>After a run with <strong>Auto threshold</strong> enabled in <strong>Spots</strong>, <strong>Threshold</strong> shows the exact cutoff RMP used. Turn off <strong>Auto threshold</strong> to reuse or adjust it. Both modes use the same normalized scale.</p>
+<p>In stacks of five or more planes, RMP excludes the first two and last two planes when fitting spot centers. Spots can extend into those planes. Shorter stacks use every plane.</p>
 <p>RMP simplifications:
 - Angle spacing is fixed internally to <code>5</code> degrees.
 - Wavelet denoising is always enabled (both before and after top-hat extraction).</p>
