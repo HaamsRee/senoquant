@@ -96,6 +96,8 @@ class MultiHead3DModel(SenoQuantSegmentationModel):
                 config.model_path = self._model_path
             self._inference = InferenceEngine(config)
         else:
+            # Retain the exact checkpoint spacing when rebuilding per-image settings.
+            config.anisotropy = self._inference.cfg.anisotropy
             self._inference.cfg = config
 
         self._instance = InstanceEngine(config)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
+import re
 import time
 from typing import Dict, List, Tuple
 
@@ -9,6 +11,28 @@ from torch.amp import autocast
 
 from senoquant.tabs.segmentation.models.default_3d_multihead.config import PipelineConfig
 from senoquant.tabs.segmentation.models.default_3d_multihead.network import TitanCellV18_3D
+
+
+def _checkpoint_weights(checkpoint: Mapping[str, object]) -> dict[str, torch.Tensor]:
+    """Select the shadow weights when present and translate legacy attention gates."""
+    state = checkpoint.get("model_state_dict")
+    if not isinstance(state, Mapping) or not state:
+        raise ValueError("Multi-head checkpoint requires a nonempty model_state_dict.")
+
+    use_shadow = any(name.startswith("shadow.") for name in state)
+    weights = {}
+    for name, tensor in state.items():
+        if use_shadow:
+            if not name.startswith("shadow."):
+                continue
+            name = name.removeprefix("shadow.")
+
+        # The V18 checkpoint calls the three gates' Wg and Wx branches W_g and W_x.
+        key = re.sub(r"^(ag[123])\.W_([gx])\.", r"\1.W\2.", name)
+        if key in weights:
+            raise ValueError(f"Duplicate multi-head checkpoint parameter {key!r}.")
+        weights[key] = tensor
+    return weights
 
 
 class InferenceEngine:
@@ -50,14 +74,9 @@ class InferenceEngine:
         if "anisotropy" in ckpt:
             self.cfg.anisotropy = tuple(ckpt["anisotropy"])
 
+        weights = _checkpoint_weights(ckpt)
         self.model = TitanCellV18_3D()
-
-        if "model_state_dict" in ckpt:
-            sd = ckpt["model_state_dict"]
-            if any(k.startswith("shadow.") for k in sd):
-                sd = {k.replace("shadow.", ""): v for k, v in sd.items() if k.startswith("shadow.")}
-            self.model.load_state_dict(sd, strict=False)
-
+        self.model.load_state_dict(weights, strict=True)
         self.model = self.model.to(self.device).eval()
 
         if self.cfg.use_torch_compile and self.device.type == "cuda" and hasattr(torch, "compile"):
