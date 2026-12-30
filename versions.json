@@ -5,11 +5,16 @@
     "aliases": []
   },
   {
-    "version": "1.0.0-beta14",
-    "title": "1.0.0-beta14",
+    "version": "1.0.0-beta15",
+    "title": "1.0.0-beta15",
     "aliases": [
       "latest"
     ]
+  },
+  {
+    "version": "1.0.0-beta14",
+    "title": "1.0.0-beta14",
+    "aliases": []
   },
   {
     "version": "1.0.0-beta13-post2",
