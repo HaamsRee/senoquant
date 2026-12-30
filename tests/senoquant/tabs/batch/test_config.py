@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 
+from senoquant import __version__
 from senoquant.tabs.batch.config import (
     BatchChannelConfig,
     BatchJobConfig,
@@ -82,6 +83,7 @@ def test_batch_job_config_round_trip(tmp_path) -> None:
     assert loaded.quantification.enabled is True
     payload = json.loads(save_path.read_text(encoding="utf-8"))
     assert payload.get("schema") == "senoquant.settings"
+    assert payload["senoquant_version"] == __version__
     assert isinstance(payload.get("batch_job"), dict)
 
 

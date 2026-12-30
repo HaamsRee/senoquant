@@ -15,6 +15,8 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from senoquant import __version__
+
 
 SETTINGS_BUNDLE_SCHEMA = "senoquant.settings"
 SETTINGS_BUNDLE_VERSION = 1
@@ -29,6 +31,7 @@ def build_settings_bundle(
     tab_settings: dict | None = None,
     feature_settings: dict | None = None,
     segmentation_runs: list[dict] | None = None,
+    senoquant_version: str | None = __version__,
 ) -> dict[str, Any]:
     """Build a JSON-safe settings bundle payload.
 
@@ -43,6 +46,9 @@ def build_settings_bundle(
     segmentation_runs : list of dict or None, optional
         Per-layer segmentation metadata entries, including mask file names
         and timestamped run history used to reconstruct run order.
+    senoquant_version : str or None, optional
+        SenoQuant release that wrote the bundle. New bundles use the running
+        release. Pass None when reading a file with no recorded version.
 
     Returns
     -------
@@ -67,6 +73,8 @@ def build_settings_bundle(
             else []
         ),
     }
+    if isinstance(senoquant_version, str) and senoquant_version.strip():
+        payload["senoquant_version"] = senoquant_version
     return payload
 
 
@@ -118,14 +126,16 @@ def parse_settings_bundle(payload: object) -> dict[str, Any]:
         ):
             normalized_feature_settings = legacy_feature
         return build_settings_bundle(
+            senoquant_version=payload.get("senoquant_version"),
             batch_job=payload.get("batch_job"),
             tab_settings=normalized_tab_settings,
             feature_settings=normalized_feature_settings,
             segmentation_runs=payload.get("segmentation_runs"),
         )
-    if isinstance(payload, dict):
-        return build_settings_bundle(batch_job=payload)
-    return build_settings_bundle()
+    return build_settings_bundle(
+        batch_job=payload if isinstance(payload, dict) else None,
+        senoquant_version=None,
+    )
 
 
 def _json_safe(value: object):

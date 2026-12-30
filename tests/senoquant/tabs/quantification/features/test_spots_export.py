@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from tests.conftest import DummyViewer, Image, Labels
+from senoquant import __version__
 from senoquant.tabs.quantification.features.base import FeatureConfig
 from senoquant.tabs.quantification.features.spots.config import (
     SpotsChannelConfig,
@@ -125,7 +126,10 @@ def test_export_spots_writes_settings_and_masks(tmp_path: Path) -> None:
 
     payload = json.loads(settings_paths[0].read_text(encoding="utf-8"))
     assert payload["schema"] == "senoquant.settings"
+    assert payload["senoquant_version"] == __version__
     assert payload["feature_settings"]["feature_type"] == "Spots"
+    for run in payload["segmentation_runs"]:
+        assert "senoquant_version" not in run["run_history"][0]
     roles = {item["role"] for item in payload["segmentation_runs"]}
     assert {"cell_segmentation", "spots_segmentation"} <= roles
 

@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 import numpy as np
 
+from senoquant import __version__
+
 
 def layer_data_asarray(layer, *, squeeze: bool = True) -> np.ndarray:
     """Return layer data as a NumPy array, optionally squeezed.
@@ -68,7 +70,7 @@ def append_run_metadata(
     runner_name: str,
     settings: dict | None = None,
 ) -> dict:
-    """Append a timestamped run entry to layer metadata.
+    """Record the current SenoQuant version and timestamp for this run.
 
     Parameters
     ----------
@@ -100,6 +102,7 @@ def append_run_metadata(
                 history.append(dict(item))
 
     run_entry = {
+        "senoquant_version": __version__,
         "timestamp": datetime.now(timezone.utc)
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z"),

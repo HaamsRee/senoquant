@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from senoquant import __version__
 from senoquant.tabs.batch.config import BatchJobConfig
 from senoquant.tabs.settings.backend import SettingsBackend
 from senoquant.tabs.settings.frontend import SettingsTab
@@ -74,6 +75,7 @@ def test_settings_tab_save_writes_unified_bundle(tmp_path, monkeypatch) -> None:
 
     payload = json.loads(output_path.read_text(encoding="utf-8"))
     assert payload["schema"] == "senoquant.settings"
+    assert payload["senoquant_version"] == __version__
     assert payload["tab_settings"]["segmentation"]["nuclear"]["model"] == "default_2d"
     assert payload["tab_settings"]["spots"]["detector"] == "ufish"
     assert payload["batch_job"]["input_path"] == "/input"
@@ -96,6 +98,7 @@ def test_settings_tab_load_applies_seg_spots_and_batch(tmp_path, monkeypatch) ->
         spots={"detector": "ufish", "settings": {"b": 2}},
         batch_job={"input_path": "/from-json", "output_path": "/out-json"},
     )
+    payload["senoquant_version"] = "0.9.0"
     input_path = tmp_path / "settings.json"
     input_path.write_text(json.dumps(payload), encoding="utf-8")
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import dask.array as da
 import numpy as np
 
+from senoquant import __version__
 from senoquant.utils import append_run_metadata, labels_data_as_dask, layer_data_asarray
 
 
@@ -75,6 +76,8 @@ def test_append_run_metadata_appends_history() -> None:
     assert isinstance(history, list)
     assert len(history) == 2
     assert history[0]["runner_name"] == "default_2d"
+    assert "senoquant_version" not in history[0]
+    assert history[-1]["senoquant_version"] == __version__
     assert history[-1]["runner_name"] == "nuclear_dilation"
     assert history[-1]["settings"] == {"radius": 5}
     assert isinstance(history[-1]["timestamp"], str)

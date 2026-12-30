@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from tests.conftest import DummyViewer, Image, Labels
+from senoquant import __version__
 from senoquant.tabs.quantification.features.base import FeatureConfig
 from senoquant.tabs.quantification.features.marker.config import (
     MarkerChannelConfig,
@@ -65,6 +66,7 @@ def test_export_marker_writes_settings_and_masks(tmp_path: Path) -> None:
                     "run_history": [
                         {
                             "timestamp": "2026-02-06T00:00:00.000Z",
+                            "senoquant_version": "0.9.0",
                             "task": "nuclear",
                             "runner_type": "segmentation_model",
                             "runner_name": "default_2d",
@@ -93,6 +95,7 @@ def test_export_marker_writes_settings_and_masks(tmp_path: Path) -> None:
 
     payload = json.loads(settings_paths[0].read_text(encoding="utf-8"))
     assert payload["schema"] == "senoquant.settings"
+    assert payload["senoquant_version"] == __version__
     assert payload["feature_settings"]["feature_type"] == "Markers"
     assert (
         payload["feature_settings"]["config"]["merge_tables_across_segmentations"]
@@ -101,6 +104,7 @@ def test_export_marker_writes_settings_and_masks(tmp_path: Path) -> None:
     assert payload["segmentation_runs"]
     assert payload["segmentation_runs"][0]["layer_name"] == "cells"
     assert payload["segmentation_runs"][0]["run_history"][0]["runner_name"] == "default_2d"
+    assert payload["segmentation_runs"][0]["run_history"][0]["senoquant_version"] == "0.9.0"
 
 
 def test_export_marker_settings_use_sanitized_mask_filename(tmp_path: Path) -> None:

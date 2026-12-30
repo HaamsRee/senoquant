@@ -14,12 +14,13 @@ format, shared across tabs and exports.
 
 ## Bundle envelope
 
-All persisted settings use a top-level envelope:
+All persisted settings use the same top-level envelope.
 
 ```json
 {
   "schema": "senoquant.settings",
   "version": 1,
+  "senoquant_version": "1.0.0b16",
   "batch_job": {},
   "tab_settings": {},
   "feature_settings": {},
@@ -27,8 +28,15 @@ All persisted settings use a top-level envelope:
 }
 ```
 
-For batch settings, `batch_job` is the key payload and other sections may be
-empty.
+`version` identifies the schema revision. For new bundles,
+`senoquant_version` comes from `senoquant.__version__` at export. Use that
+release's lockfile and platform-specific installer pins to look up the
+managed runtime. Each new `segmentation_runs[].run_history[]` entry records
+the version that ran the corresponding operation. Parsing preserves recorded
+versions and leaves them absent in older bundles.
+
+For batch settings, `batch_job` contains the job configuration and other
+sections may be empty.
 
 Canonical JSON Schema for this envelope is stored at
 `src/senoquant/utils/settings_bundle.schema.json`.

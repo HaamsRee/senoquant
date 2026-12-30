@@ -22,6 +22,11 @@
       "type": "integer",
       "const": 1
     },
+    "senoquant_version": {
+      "description": "SenoQuant version that wrote this bundle.",
+      "type": "string",
+      "minLength": 1
+    },
     "batch_job": {
       "$ref": "#/$defs/jsonObject"
     },
@@ -160,7 +165,14 @@
         "run_history": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/jsonObject"
+            "$ref": "#/$defs/jsonObject",
+            "properties": {
+              "senoquant_version": {
+                "description": "SenoQuant version that performed this operation.",
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         }
       }

@@ -198,6 +198,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="senoquant-baseline-") as directory:
         captures = {f"{ndim}d": capture_fixture(Path(directory), ndim) for ndim in (2, 3)}
     result = {
+        "senoquant_version": importlib.metadata.version("senoquant"),
         "platform": platform.system(),
         "architecture": platform.machine(),
         "python": platform.python_version(),

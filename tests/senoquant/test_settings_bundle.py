@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from senoquant import __version__
 from senoquant.utils import settings_bundle as settings_bundle_mod
 from senoquant.utils.settings_bundle import (
     build_settings_bundle,
@@ -19,6 +20,7 @@ def test_build_settings_bundle_defaults() -> None:
     payload = build_settings_bundle()
     assert payload["schema"] == "senoquant.settings"
     assert payload["version"] == 1
+    assert payload["senoquant_version"] == __version__
     assert payload["batch_job"] == {}
     assert payload["tab_settings"] == {}
     assert payload["feature_settings"] == {}
@@ -30,7 +32,16 @@ def test_parse_settings_bundle_wraps_legacy_batch_payload() -> None:
     legacy = {"input_path": "/input", "output_path": "/output"}
     payload = parse_settings_bundle(legacy)
     assert payload["schema"] == "senoquant.settings"
+    assert "senoquant_version" not in payload
     assert payload["batch_job"]["input_path"] == "/input"
+
+
+def test_parse_preserves_original_senoquant_version() -> None:
+    """Reading an older bundle preserves the release that produced it."""
+    payload = {"schema": "senoquant.settings", "version": 1, "senoquant_version": "0.9.0"}
+    parsed = parse_settings_bundle(payload)
+    assert parsed["senoquant_version"] == "0.9.0"
+    assert parsed["version"] == 1
 
 
 def test_parse_settings_bundle_maps_legacy_feature_tab_settings() -> None:
@@ -45,6 +56,7 @@ def test_parse_settings_bundle_maps_legacy_feature_tab_settings() -> None:
         },
     }
     payload = parse_settings_bundle(legacy_bundle)
+    assert "senoquant_version" not in payload
     assert payload["tab_settings"]["kind"] == "tab_settings"
     assert payload["tab_settings"]["segmentation"]["nuclear"]["model"] == "default_2d"
     assert payload["feature_settings"] == {}
@@ -72,9 +84,11 @@ def test_settings_bundle_json_schema_matches_bundle_defaults() -> None:
 
     assert schema["properties"]["schema"]["const"] == payload["schema"]
     assert schema["properties"]["version"]["const"] == payload["version"]
+    assert schema["properties"]["senoquant_version"]["type"] == "string"
 
     required_keys = set(schema["required"])
     assert required_keys.issubset(payload.keys())
+    assert "senoquant_version" not in required_keys
 
 
 def test_parse_settings_bundle_non_dict_returns_default_bundle() -> None:

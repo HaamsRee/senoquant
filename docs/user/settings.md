@@ -18,6 +18,16 @@ format can be reused by:
 
 ## What is saved
 
+Each new `senoquant_settings.json` or `feature_settings.json` records the
+SenoQuant release that wrote it in `senoquant_version`. The separate `version`
+field identifies the JSON format. Each new operation in a layer's
+`run_history` also records its own SenoQuant release, so you can tell which
+version generated a mask even if you export it later.
+
+Older files still load. When a version is absent, the release that generated
+that file or operation is unknown. Loading settings applies the saved
+parameters in your current installation.
+
 ### Segmentation tab state
 
 - Selected nuclear model.
