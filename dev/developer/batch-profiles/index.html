@@ -1467,18 +1467,21 @@ format, shared across tabs and exports.</p>
   batch output root.</li>
 </ul>
 <h2 id="bundle-envelope">Bundle envelope<a class="headerlink" href="#bundle-envelope" title="Permanent link">&para;</a></h2>
-<p>All persisted settings use a top-level envelope:</p>
+<p>All persisted settings use the same top-level envelope.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;schema&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;senoquant.settings&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;senoquant_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;VERSION&quot;</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">&quot;batch_job&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">  </span><span class="nt">&quot;tab_settings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">  </span><span class="nt">&quot;feature_settings&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">  </span><span class="nt">&quot;segmentation_runs&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>For batch settings, <code>batch_job</code> is the key payload and other sections may be
-empty.</p>
+<p><code>version</code> identifies the schema revision. <code>senoquant_version</code> records the
+release that wrote the bundle or ran each operation in <code>run_history</code>.</p>
+<p>For batch settings, <code>batch_job</code> contains the job configuration and other
+sections may be empty.</p>
 <p>Canonical JSON Schema for this envelope is stored at
 <code>src/senoquant/utils/settings_bundle.schema.json</code>.</p>
 <h2 id="batch_job-payload-schema"><code>batch_job</code> payload schema<a class="headerlink" href="#batch_job-payload-schema" title="Permanent link">&para;</a></h2>
