@@ -32,8 +32,8 @@ import numpy as np
 
 from senoquant.utils import append_run_metadata
 from senoquant.utils.naming import assign_unique_name_tokens, sanitize_name_token
-from senoquant.utils.path_io import exists, join, mkdirs, normalize_uri, write_json
-from senoquant.utils.settings_bundle import build_settings_bundle
+from senoquant.utils.path_io import exists, join, mkdirs, normalize_uri
+from senoquant.tabs.batch.output_settings import write_batch_settings_bundle
 from senoquant.tabs.quantification.backend import QuantificationBackend
 from senoquant.tabs.segmentation.backend import SegmentationBackend
 from senoquant.tabs.spots.backend import SpotsBackend
@@ -325,7 +325,7 @@ class BatchBackend:
                 process_all_scenes=process_all_scenes,
             )
         )
-        _write_batch_settings_bundle(output_root, payload)
+        write_batch_settings_bundle(output_root, payload, overwrite=overwrite)
 
         file_dir_names = assign_unique_name_tokens(
             [basename_for_path(path) for path in files],
@@ -850,11 +850,3 @@ def _derive_batch_job_payload(
             "features": [],
         },
     }
-
-
-def _write_batch_settings_bundle(output_root: str | Path, batch_payload: dict) -> str:
-    """Persist batch settings bundle in the batch output root."""
-    settings_path = join(output_root, "senoquant_settings.json")
-    bundle = build_settings_bundle(batch_job=batch_payload)
-    write_json(settings_path, bundle)
-    return settings_path

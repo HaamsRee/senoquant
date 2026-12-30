@@ -143,6 +143,17 @@ def exists(path: str | Path) -> bool:
     return Path(target).exists()
 
 
+def has_subdirectories(path: str | Path) -> bool:
+    """Check for immediate child directories without walking stored results."""
+    target = normalize_uri(path)
+    if is_remote(target):
+        fs, fs_path = _remote_fs_and_path(target)
+        return any(
+            entry["type"] == "directory" for entry in fs.ls(fs_path, detail=True)
+        )
+    return any(child.is_dir() for child in Path(target).iterdir())
+
+
 def mkdirs(path: str | Path) -> str:
     """Create the directory (and parents) if needed."""
     target = normalize_uri(path)
@@ -152,6 +163,17 @@ def mkdirs(path: str | Path) -> str:
         return target
     Path(target).mkdir(parents=True, exist_ok=True)
     return target
+
+
+def read_json(path: str | Path) -> object:
+    """Read a UTF-8 JSON document from a local or remote path."""
+    target = normalize_uri(path)
+    if is_remote(target):
+        fsspec = _require_fsspec()
+        with fsspec.open(target, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    with Path(target).open("r", encoding="utf-8") as handle:
+        return json.load(handle)
 
 
 def write_json(path: str | Path, payload: dict[str, Any]) -> str:

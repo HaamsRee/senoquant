@@ -116,7 +116,13 @@ The Batch tab embeds the Quantification feature editor with batch-safe options.
 **Behavior notes:**
 
 - If output folder is left empty, Batch defaults to `<input_folder>/batch-output`.
-- If overwrite is off and a target output folder already exists, that item is skipped.
+- With overwrite off, Batch skips items that already have an output folder.
+  When the output root contains both `senoquant_settings.json` and per-image
+  folders, Batch checks the recorded `senoquant_version` before writing any
+  results. If it differs from the running release or is missing or unreadable,
+  use a new output folder. The previous settings and results stay together.
+- Enabling overwrite explicitly reruns the selected inputs and replaces the
+  root settings. Use a new folder whenever you want to retain the old analysis.
 - When inputs share a basename, keep the same input selection when resuming. Use a separate output folder if you change that selection, since numeric suffixes are assigned from the files in each run.
 
 ### Run section

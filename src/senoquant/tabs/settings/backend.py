@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from qtpy.QtCore import QObject
 
-from senoquant.utils.path_io import is_remote, normalize_uri, write_json
+from senoquant.utils.path_io import normalize_uri, read_json, write_json
 from senoquant.utils.settings_bundle import build_settings_bundle, parse_settings_bundle
 
 
@@ -66,19 +65,7 @@ class SettingsBackend(QObject):
 
     def load_bundle(self, path: str | Path) -> dict[str, Any]:
         """Load and normalize a settings bundle from disk."""
-        bundle_path = normalize_uri(path)
-        if is_remote(bundle_path):
-            try:
-                import fsspec
-            except Exception as exc:  # pragma: no cover - optional dependency
-                raise ImportError("fsspec is required for remote settings paths.") from exc
-            with fsspec.open(bundle_path, "r", encoding="utf-8") as handle:
-                payload = json.load(handle)
-            return self.parse_bundle(payload)
-        local_path = Path(bundle_path).expanduser()
-        with local_path.open("r", encoding="utf-8") as handle:
-            payload = json.load(handle)
-        return self.parse_bundle(payload)
+        return self.parse_bundle(read_json(path))
 
     def save_bundle(self, path: str | Path, payload: dict[str, Any]) -> str:
         """Write a settings bundle payload to disk."""
